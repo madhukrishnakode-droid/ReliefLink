@@ -77,7 +77,7 @@ public class User {
 	@Column(nullable = false, length = 20)
 	private Role role;
 
-	@Column(name = "is_active", nullable = false)
+	@Column(name = "is_active", nullable = false, columnDefinition = "BIT(1) NOT NULL DEFAULT b'1'")
 	private boolean active = true;
 
 	@Column(name = "assigned_areas", columnDefinition = "TEXT")

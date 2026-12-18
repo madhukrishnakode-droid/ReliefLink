@@ -62,7 +62,7 @@ public class Notification {
 
 	@NotNull
 	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, length = 50)
+	@Column(nullable = false, length = 50, columnDefinition = "VARCHAR(50)")
 	private NotificationType type;
 
 	@NotBlank

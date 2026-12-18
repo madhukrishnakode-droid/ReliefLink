@@ -143,6 +143,10 @@ ALTER TABLE resource_offers MODIFY COLUMN status VARCHAR(30) NOT NULL;
 ALTER TABLE allocations MODIFY COLUMN status VARCHAR(30) NOT NULL;
 ALTER TABLE dispatch_tasks MODIFY COLUMN status VARCHAR(30) NOT NULL;
 ALTER TABLE delivery_proofs MODIFY COLUMN acknowledgement_code_hash VARCHAR(255) NULL;
+ALTER TABLE notifications MODIFY COLUMN type VARCHAR(50) NOT NULL;
+ALTER TABLE users MODIFY COLUMN is_active BIT(1) NOT NULL DEFAULT b'1';
+-- If upgrading an existing database where pre-existing rows defaulted is_active to 0:
+-- UPDATE users SET is_active = b'1' WHERE is_active = b'0';
 ```
 
 Set environment variables using [.env.example](.env.example) (never commit real `.env` files or secrets):
