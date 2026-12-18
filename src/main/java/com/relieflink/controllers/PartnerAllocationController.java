@@ -31,12 +31,13 @@ public class PartnerAllocationController {
 			@RequestParam(required = false) AllocationStatus status,
 			@RequestParam(required = false) String category,
 			@RequestParam(required = false) Long offerId,
+			@RequestParam(defaultValue = "false") boolean activeOnly,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "10") int size,
 			@RequestParam(defaultValue = "createdAt,desc") String sort) {
 		return ResponseEntity.ok(
 			allocationService.getPartnerAllocations(
-				authentication.getName(), search, status, category, offerId, page, size, sort
+				authentication.getName(), search, status, category, offerId, activeOnly, page, size, sort
 			)
 		);
 	}

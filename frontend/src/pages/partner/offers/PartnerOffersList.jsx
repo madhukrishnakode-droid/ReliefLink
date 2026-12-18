@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getMyOffers, withdrawOffer } from '../../../api/offerApi';
 import { getMyOrganization } from '../../../api/partnerApi';
 import ConfirmModal from '../../../components/ConfirmModal';
@@ -19,6 +19,7 @@ function formatDateTime(value) {
 }
 
 export default function PartnerOffersList() {
+  const [searchParams] = useSearchParams();
   const [org, setOrg] = useState(null);
   const [orgMissing, setOrgMissing] = useState(false);
   const [offers, setOffers] = useState([]);
@@ -30,17 +31,17 @@ export default function PartnerOffersList() {
     first: true,
     last: true
   });
-  const [filters, setFilters] = useState({
-    search: '',
-    category: '',
-    status: '',
-    area: '',
+  const [filters, setFilters] = useState(() => ({
+    search: searchParams.get('search') || '',
+    category: searchParams.get('category') || '',
+    status: searchParams.get('status') || '',
+    area: searchParams.get('area') || '',
     from: '',
     to: '',
     sort: 'createdAt,desc',
     page: 0,
     size: 10
-  });
+  }));
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState('');
   const [actionMessage, setActionMessage] = useState('');

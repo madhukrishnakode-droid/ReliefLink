@@ -28,4 +28,6 @@ public interface UserRepo extends JpaRepository<User, Long>, JpaSpecificationExe
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT u FROM User u WHERE u.id = :id")
 	Optional<User> findByIdForUpdate(@Param("id") Long id);
+
+	long countByRole(Role role);
 }

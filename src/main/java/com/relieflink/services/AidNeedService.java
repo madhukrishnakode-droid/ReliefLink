@@ -13,6 +13,21 @@ public interface AidNeedService {
 
 	NeedDetailsDTO createNeed(String coordinatorEmail, NeedRequest request);
 
+	default PagedResponse<NeedDTO> getNeeds(
+		String search,
+		String category,
+		UrgencyLevel urgency,
+		NeedStatus status,
+		String area,
+		LocalDateTime from,
+		LocalDateTime to,
+		int page,
+		int size,
+		String sort
+	) {
+		return getNeeds(search, category, urgency, status, area, from, to, false, page, size, sort);
+	}
+
 	PagedResponse<NeedDTO> getNeeds(
 		String search,
 		String category,
@@ -21,6 +36,7 @@ public interface AidNeedService {
 		String area,
 		LocalDateTime from,
 		LocalDateTime to,
+		boolean activeOnly,
 		int page,
 		int size,
 		String sort

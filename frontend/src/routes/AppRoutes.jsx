@@ -14,6 +14,7 @@ import CoordinatorOfferDetails from '../pages/coordinator/offers/CoordinatorOffe
 import CoordinatorOffersList from '../pages/coordinator/offers/CoordinatorOffersList';
 import CoordinatorAllocationDetails from '../pages/coordinator/allocations/CoordinatorAllocationDetails';
 import CoordinatorAllocationsList from '../pages/coordinator/allocations/CoordinatorAllocationsList';
+import CoordinatorDashboard from '../pages/coordinator/CoordinatorDashboard';
 import CoordinatorDeliveriesList from '../pages/coordinator/deliveries/CoordinatorDeliveriesList';
 import CoordinatorDeliveryDetails from '../pages/coordinator/deliveries/CoordinatorDeliveryDetails';
 import CoordinatorDispatchCreate from '../pages/coordinator/dispatch/CoordinatorDispatchCreate';
@@ -22,7 +23,7 @@ import CoordinatorDispatchList from '../pages/coordinator/dispatch/CoordinatorDi
 import CoordinatorMatchingNeeds from '../pages/coordinator/matching/CoordinatorMatchingNeeds';
 import CoordinatorMatchingOffers from '../pages/coordinator/matching/CoordinatorMatchingOffers';
 import CoordinatorVolunteersList from '../pages/coordinator/volunteers/CoordinatorVolunteersList';
-import RoleDashboardPlaceholder from '../pages/dashboards/RoleDashboardPlaceholder';
+import PartnerDashboard from '../pages/partner/PartnerDashboard';
 import PartnerOrganizationProfile from '../pages/partner/PartnerOrganizationProfile';
 import PartnerOrganizationRegister from '../pages/partner/PartnerOrganizationRegister';
 import PartnerAllocationDetails from '../pages/partner/allocations/PartnerAllocationDetails';
@@ -32,6 +33,7 @@ import PartnerOfferCreate from '../pages/partner/offers/PartnerOfferCreate';
 import PartnerOfferDetails from '../pages/partner/offers/PartnerOfferDetails';
 import PartnerOfferEdit from '../pages/partner/offers/PartnerOfferEdit';
 import PartnerOffersList from '../pages/partner/offers/PartnerOffersList';
+import VolunteerDashboard from '../pages/volunteer/VolunteerDashboard';
 import VolunteerTaskDetails from '../pages/volunteer/VolunteerTaskDetails';
 import VolunteerTasksList from '../pages/volunteer/VolunteerTasksList';
 import { ROLES } from '../utils/constants';
@@ -49,10 +51,7 @@ export default function AppRoutes() {
 
         <Route element={<ProtectedRoute />}>
           <Route element={<RoleBasedRoute allowedRoles={[ROLES.COORDINATOR]} />}>
-            <Route
-              path="/coordinator/dashboard"
-              element={<RoleDashboardPlaceholder expectedRole={ROLES.COORDINATOR} />}
-            />
+            <Route path="/coordinator/dashboard" element={<CoordinatorDashboard />} />
             <Route path="/coordinator/partners" element={<CoordinatorPartnersList />} />
             <Route path="/coordinator/partners/:id" element={<CoordinatorPartnerReview />} />
             <Route path="/coordinator/needs" element={<CoordinatorNeedsList />} />
@@ -74,10 +73,7 @@ export default function AppRoutes() {
           </Route>
 
           <Route element={<RoleBasedRoute allowedRoles={[ROLES.PARTNER]} />}>
-            <Route
-              path="/partner/dashboard"
-              element={<RoleDashboardPlaceholder expectedRole={ROLES.PARTNER} />}
-            />
+            <Route path="/partner/dashboard" element={<PartnerDashboard />} />
             <Route path="/partner/organization" element={<PartnerOrganizationProfile />} />
             <Route
               path="/partner/organization/register"
@@ -93,10 +89,7 @@ export default function AppRoutes() {
           </Route>
 
           <Route element={<RoleBasedRoute allowedRoles={[ROLES.VOLUNTEER]} />}>
-            <Route
-              path="/volunteer/dashboard"
-              element={<RoleDashboardPlaceholder expectedRole={ROLES.VOLUNTEER} />}
-            />
+            <Route path="/volunteer/dashboard" element={<VolunteerDashboard />} />
             <Route path="/volunteer/tasks" element={<VolunteerTasksList />} />
             <Route path="/volunteer/tasks/:id" element={<VolunteerTaskDetails />} />
           </Route>

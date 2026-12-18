@@ -208,6 +208,7 @@ public class AllocationServiceImpl implements AllocationService {
 			Long offerId,
 			LocalDateTime from,
 			LocalDateTime to,
+			boolean activeOnly,
 			int page,
 			int size,
 			String sort) {
@@ -223,6 +224,7 @@ public class AllocationServiceImpl implements AllocationService {
 			null,
 			search,
 			status,
+			activeOnly,
 			normalizedCategory,
 			area,
 			needId,
@@ -351,6 +353,7 @@ public class AllocationServiceImpl implements AllocationService {
 			AllocationStatus status,
 			String category,
 			Long offerId,
+			boolean activeOnly,
 			int page,
 			int size,
 			String sort) {
@@ -367,6 +370,7 @@ public class AllocationServiceImpl implements AllocationService {
 			org.getId(),
 			search,
 			status,
+			activeOnly,
 			normalizedCategory,
 			null,
 			null,
@@ -453,6 +457,7 @@ public class AllocationServiceImpl implements AllocationService {
 
 		boolean crossArea = !normalizeArea(need.getArea()).equals(normalizeArea(offer.getArea()));
 
+		var proof = dispatchTask != null ? dispatchTask.getDeliveryProof() : null;
 		return new AllocationResponse(
 			allocation.getId(),
 			need.getId(),
@@ -474,7 +479,10 @@ public class AllocationServiceImpl implements AllocationService {
 			allocation.getStatus(),
 			crossArea,
 			dispatchTask != null,
+			dispatchTask != null ? dispatchTask.getId() : null,
 			dispatchTask != null ? dispatchTask.getStatus().name() : null,
+			dispatchTask != null ? dispatchTask.getPlannedPickupAt() : null,
+			proof != null ? proof.getVerificationStatus() : null,
 			partnerView ? null : allocation.getRequestId(),
 			partnerView ? null : (creator != null ? creator.getName() : null),
 			partnerView ? null : (creator != null ? creator.getEmail() : null),
@@ -557,6 +565,7 @@ public class AllocationServiceImpl implements AllocationService {
 			Long partnerIdScope,
 			String search,
 			AllocationStatus status,
+			boolean activeOnly,
 			String category,
 			String area,
 			Long needId,
@@ -593,6 +602,14 @@ public class AllocationServiceImpl implements AllocationService {
 
 			if (status != null) {
 				predicates.add(cb.equal(root.get("status"), status));
+			} else if (activeOnly) {
+				predicates.add(root.get("status").in(
+					AllocationStatus.RESERVED,
+					AllocationStatus.PROPOSED,
+					AllocationStatus.CONFIRMED,
+					AllocationStatus.DISPATCHED,
+					AllocationStatus.DELIVERED
+				));
 			}
 			if (category != null) {
 				predicates.add(cb.equal(needJoin.get("category"), category));

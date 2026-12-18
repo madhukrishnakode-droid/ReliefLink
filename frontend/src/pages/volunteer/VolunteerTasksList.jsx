@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getMyTasks } from '../../api/volunteerApi';
 import DispatchStatusBadge from '../../components/DispatchStatusBadge';
 import { DISPATCH_STATUSES } from '../../utils/constants';
@@ -13,15 +13,17 @@ function formatDateTime(value) {
 }
 
 export default function VolunteerTasksList() {
-  const [filters, setFilters] = useState({
-    search: '',
-    status: '',
-    plannedDate: '',
-    overdue: '',
+  const [searchParams] = useSearchParams();
+  const [filters, setFilters] = useState(() => ({
+    search: searchParams.get('search') || '',
+    status: searchParams.get('status') || '',
+    plannedDate: searchParams.get('plannedDate') || '',
+    overdue: searchParams.get('overdue') || '',
+    upcoming: searchParams.get('upcoming') === 'true',
     sort: 'priority',
     page: 0,
     size: 10
-  });
+  }));
   const [pageData, setPageData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState('');

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getCoordinatorDeliveries, getPendingDeliveries } from '../../../api/deliveryApi';
 import DispatchStatusBadge from '../../../components/DispatchStatusBadge';
 import VerificationStatusBadge from '../../../components/VerificationStatusBadge';
@@ -14,16 +14,19 @@ function formatDateTime(value) {
 }
 
 export default function CoordinatorDeliveriesList() {
-  const [viewMode, setViewMode] = useState('PENDING'); // PENDING | ALL
-  const [filters, setFilters] = useState({
-    search: '',
-    verificationStatus: '',
-    category: '',
-    area: '',
-    hasDiscrepancy: '',
+  const [searchParams] = useSearchParams();
+  const [viewMode, setViewMode] = useState(() =>
+    searchParams.get('view') === 'ALL' ? 'ALL' : 'PENDING'
+  ); // PENDING | ALL
+  const [filters, setFilters] = useState(() => ({
+    search: searchParams.get('search') || '',
+    verificationStatus: searchParams.get('verificationStatus') || '',
+    category: searchParams.get('category') || '',
+    area: searchParams.get('area') || '',
+    hasDiscrepancy: searchParams.get('hasDiscrepancy') || '',
     page: 0,
     size: 10
-  });
+  }));
   const [pageData, setPageData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState('');

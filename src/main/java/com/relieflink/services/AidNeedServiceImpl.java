@@ -104,6 +104,7 @@ public class AidNeedServiceImpl implements AidNeedService {
 			String area,
 			LocalDateTime from,
 			LocalDateTime to,
+			boolean activeOnly,
 			int page,
 			int size,
 			String sort) {
@@ -134,6 +135,8 @@ public class AidNeedServiceImpl implements AidNeedService {
 			area,
 			from,
 			to,
+			activeOnly,
+			LocalDateTime.now(),
 			sortSpec
 		);
 
@@ -300,6 +303,8 @@ public class AidNeedServiceImpl implements AidNeedService {
 			String area,
 			LocalDateTime from,
 			LocalDateTime to,
+			boolean activeOnly,
+			LocalDateTime now,
 			SortSpec sortSpec) {
 		return (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
@@ -326,6 +331,17 @@ public class AidNeedServiceImpl implements AidNeedService {
 			}
 			if (status != null) {
 				predicates.add(cb.equal(root.get("status"), status));
+			} else if (activeOnly) {
+				predicates.add(root.get("status").in(
+					NeedStatus.OPEN,
+					NeedStatus.PARTIALLY_FULFILLED,
+					NeedStatus.PARTIALLY_ALLOCATED,
+					NeedStatus.ALLOCATED
+				));
+				predicates.add(cb.or(
+					cb.isNull(root.get("validUntil")),
+					cb.greaterThan(root.get("validUntil"), now)
+				));
 			}
 			if (area != null && !area.isBlank()) {
 				String areaPattern = "%" + area.trim().toLowerCase(Locale.ROOT) + "%";

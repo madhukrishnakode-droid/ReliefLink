@@ -69,4 +69,11 @@ public interface ResourceOfferRepo extends JpaRepository<ResourceOffer, Long>, J
 		@Param("statuses") Collection<OfferStatus> statuses,
 		@Param("now") LocalDateTime now
 	);
+
+	@Query("SELECT o.id, o.status, o.quantity, o.availableFrom, o.availableUntil, p.verificationStatus "
+		+ "FROM ResourceOffer o JOIN o.partner p")
+	List<Object[]> findDashboardOfferProjections();
+
+	@Query("SELECT o FROM ResourceOffer o WHERE o.partner.id = :partnerId ORDER BY o.createdAt DESC, o.id DESC")
+	List<ResourceOffer> findAllByPartnerIdOrderByCreatedAtDesc(@Param("partnerId") Long partnerId);
 }

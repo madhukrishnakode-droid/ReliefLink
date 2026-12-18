@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getCoordinatorAllocations } from '../../../api/allocationApi';
 import AllocationStatusBadge from '../../../components/AllocationStatusBadge';
 import { UrgencyBadge } from '../../../components/NeedBadges';
@@ -14,15 +14,17 @@ function formatDateTime(value) {
 }
 
 export default function CoordinatorAllocationsList() {
-  const [filters, setFilters] = useState({
-    search: '',
-    status: '',
-    category: '',
-    area: '',
+  const [searchParams] = useSearchParams();
+  const [filters, setFilters] = useState(() => ({
+    search: searchParams.get('search') || '',
+    status: searchParams.get('status') || '',
+    activeOnly: searchParams.get('activeOnly') === 'true',
+    category: searchParams.get('category') || '',
+    area: searchParams.get('area') || '',
     sort: 'createdAt,desc',
     page: 0,
     size: 10
-  });
+  }));
   const [pageData, setPageData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState('');
@@ -56,6 +58,7 @@ export default function CoordinatorAllocationsList() {
     setFilters({
       search: '',
       status: '',
+      activeOnly: false,
       category: '',
       area: '',
       sort: 'createdAt,desc',

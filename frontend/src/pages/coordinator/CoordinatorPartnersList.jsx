@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   approveOrganization,
   getOrganizations,
@@ -18,6 +18,7 @@ function formatDate(value) {
 }
 
 export default function CoordinatorPartnersList() {
+  const [searchParams] = useSearchParams();
   const [organizations, setOrganizations] = useState([]);
   const [pageInfo, setPageInfo] = useState({
     page: 0,
@@ -27,15 +28,15 @@ export default function CoordinatorPartnersList() {
     first: true,
     last: true
   });
-  const [filters, setFilters] = useState({
-    search: '',
-    type: '',
-    area: '',
-    status: '',
+  const [filters, setFilters] = useState(() => ({
+    search: searchParams.get('search') || '',
+    type: searchParams.get('type') || '',
+    area: searchParams.get('area') || '',
+    status: searchParams.get('status') || '',
     sort: 'createdAt,desc',
     page: 0,
     size: 10
-  });
+  }));
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState('');
   const [actionMessage, setActionMessage] = useState('');

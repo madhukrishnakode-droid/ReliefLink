@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.relieflink.models.AllocationStatus;
+import com.relieflink.models.DeliveryVerificationStatus;
 import com.relieflink.models.NeedStatus;
 import com.relieflink.models.OfferStatus;
 import com.relieflink.models.UrgencyLevel;
@@ -43,7 +44,10 @@ public class AllocationResponse {
 	private AllocationStatus status;
 	private boolean crossArea;
 	private boolean hasDispatchTask;
+	private Long dispatchId;
 	private String dispatchStatus;
+	private LocalDateTime plannedPickupAt;
+	private DeliveryVerificationStatus verificationStatus;
 
 	private String requestId;
 	private String createdByName;

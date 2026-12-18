@@ -17,17 +17,17 @@ export default function CoordinatorDispatchList() {
   const [searchParams] = useSearchParams();
   const initialVolunteerId = searchParams.get('volunteerId') || '';
 
-  const [filters, setFilters] = useState({
-    search: '',
+  const [filters, setFilters] = useState(() => ({
+    search: searchParams.get('search') || '',
     volunteerId: initialVolunteerId,
-    status: '',
-    category: '',
-    area: '',
-    overdue: '',
+    status: searchParams.get('status') || '',
+    category: searchParams.get('category') || '',
+    area: searchParams.get('area') || '',
+    overdue: searchParams.get('overdue') || '',
     sort: 'plannedDeliveryAt,asc',
     page: 0,
     size: 10
-  });
+  }));
   const [pageData, setPageData] = useState(null);
   const [volunteers, setVolunteers] = useState([]);
   const [loading, setLoading] = useState(true);

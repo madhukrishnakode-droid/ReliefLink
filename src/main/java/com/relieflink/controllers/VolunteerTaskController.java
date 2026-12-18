@@ -39,12 +39,13 @@ public class VolunteerTaskController {
 			@RequestParam(required = false) DispatchStatus status,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate plannedDate,
 			@RequestParam(required = false) Boolean overdue,
+			@RequestParam(defaultValue = "false") boolean upcoming,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "10") int size,
 			@RequestParam(defaultValue = "priority") String sort) {
 		return ResponseEntity.ok(
 			volunteerTaskService.getMyTasks(
-				authentication.getName(), search, status, plannedDate, overdue, page, size, sort
+				authentication.getName(), search, status, plannedDate, overdue, upcoming, page, size, sort
 			)
 		);
 	}

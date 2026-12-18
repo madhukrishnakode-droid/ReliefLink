@@ -10,12 +10,26 @@ import com.relieflink.models.DispatchStatus;
 
 public interface VolunteerTaskService {
 
+	default PagedResponse<DispatchResponse> getMyTasks(
+		String volunteerEmail,
+		String search,
+		DispatchStatus status,
+		LocalDate plannedDate,
+		Boolean overdue,
+		int page,
+		int size,
+		String sort
+	) {
+		return getMyTasks(volunteerEmail, search, status, plannedDate, overdue, false, page, size, sort);
+	}
+
 	PagedResponse<DispatchResponse> getMyTasks(
 		String volunteerEmail,
 		String search,
 		DispatchStatus status,
 		LocalDate plannedDate,
 		Boolean overdue,
+		boolean upcoming,
 		int page,
 		int size,
 		String sort

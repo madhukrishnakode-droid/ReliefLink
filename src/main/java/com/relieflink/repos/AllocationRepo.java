@@ -2,6 +2,7 @@ package com.relieflink.repos;
 
 import java.math.BigDecimal;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -33,7 +34,7 @@ public interface AllocationRepo extends JpaRepository<Allocation, Long>, JpaSpec
 	@EntityGraph(attributePaths = {
 		"need", "need.createdBy",
 		"offer", "offer.partner", "offer.partner.user",
-		"createdBy", "cancelledBy", "dispatchTask"
+		"createdBy", "cancelledBy", "dispatchTask", "dispatchTask.deliveryProof"
 	})
 	Page<Allocation> findAll(Specification<Allocation> spec, Pageable pageable);
 
@@ -120,4 +121,60 @@ public interface AllocationRepo extends JpaRepository<Allocation, Long>, JpaSpec
 	@Query("SELECT COALESCE(SUM(a.allocatedQty), 0) FROM Allocation a "
 		+ "WHERE a.offer.id = :offerId AND a.status = com.relieflink.models.AllocationStatus.FULFILLED")
 	BigDecimal sumDeliveredQuantityByOfferId(@Param("offerId") Long offerId);
+
+	@Query("SELECT a.need.id, COALESCE(SUM(a.allocatedQty), 0) FROM Allocation a "
+		+ "LEFT JOIN a.dispatchTask dt "
+		+ "LEFT JOIN dt.deliveryProof dp "
+		+ "WHERE (a.status = com.relieflink.models.AllocationStatus.FULFILLED "
+		+ "OR (a.status = com.relieflink.models.AllocationStatus.DELIVERED AND dp IS NOT NULL AND dp.confirmedAt IS NOT NULL)) "
+		+ "GROUP BY a.need.id")
+	List<Object[]> sumVerifiedDeliveredGroupedByNeedId();
+
+	@Query("SELECT a.offer.id, COALESCE(SUM(a.allocatedQty), 0) FROM Allocation a "
+		+ "LEFT JOIN a.dispatchTask dt "
+		+ "LEFT JOIN dt.deliveryProof dp "
+		+ "WHERE (a.status IN ("
+		+ "com.relieflink.models.AllocationStatus.RESERVED, "
+		+ "com.relieflink.models.AllocationStatus.PROPOSED, "
+		+ "com.relieflink.models.AllocationStatus.CONFIRMED, "
+		+ "com.relieflink.models.AllocationStatus.DISPATCHED) "
+		+ "OR (a.status = com.relieflink.models.AllocationStatus.DELIVERED AND (dp IS NULL OR dp.confirmedAt IS NULL))) "
+		+ "GROUP BY a.offer.id")
+	List<Object[]> sumActiveReservedGroupedByAllOffers();
+
+	@Query("SELECT a.offer.id, COALESCE(SUM(a.allocatedQty), 0) FROM Allocation a "
+		+ "LEFT JOIN a.dispatchTask dt "
+		+ "LEFT JOIN dt.deliveryProof dp "
+		+ "WHERE a.offer.id IN :offerIds "
+		+ "AND (a.status IN ("
+		+ "com.relieflink.models.AllocationStatus.RESERVED, "
+		+ "com.relieflink.models.AllocationStatus.PROPOSED, "
+		+ "com.relieflink.models.AllocationStatus.CONFIRMED, "
+		+ "com.relieflink.models.AllocationStatus.DISPATCHED) "
+		+ "OR (a.status = com.relieflink.models.AllocationStatus.DELIVERED AND (dp IS NULL OR dp.confirmedAt IS NULL))) "
+		+ "GROUP BY a.offer.id")
+	List<Object[]> sumActiveReservedGroupedByOfferId(@Param("offerIds") Collection<Long> offerIds);
+
+	@Query("SELECT a.offer.id, COALESCE(SUM(a.allocatedQty), 0) FROM Allocation a "
+		+ "LEFT JOIN a.dispatchTask dt "
+		+ "LEFT JOIN dt.deliveryProof dp "
+		+ "WHERE (a.status = com.relieflink.models.AllocationStatus.FULFILLED "
+		+ "OR (a.status = com.relieflink.models.AllocationStatus.DELIVERED AND dp IS NOT NULL AND dp.confirmedAt IS NOT NULL)) "
+		+ "GROUP BY a.offer.id")
+	List<Object[]> sumVerifiedDeliveredGroupedByAllOffers();
+
+	@Query("SELECT a.offer.id, COALESCE(SUM(a.allocatedQty), 0) FROM Allocation a "
+		+ "LEFT JOIN a.dispatchTask dt "
+		+ "LEFT JOIN dt.deliveryProof dp "
+		+ "WHERE a.offer.id IN :offerIds "
+		+ "AND (a.status = com.relieflink.models.AllocationStatus.FULFILLED "
+		+ "OR (a.status = com.relieflink.models.AllocationStatus.DELIVERED AND dp IS NOT NULL AND dp.confirmedAt IS NOT NULL)) "
+		+ "GROUP BY a.offer.id")
+	List<Object[]> sumVerifiedDeliveredGroupedByOfferId(@Param("offerIds") Collection<Long> offerIds);
+
+	@Query("SELECT a.status, COUNT(a) FROM Allocation a GROUP BY a.status")
+	List<Object[]> countGroupedByStatus();
+
+	@Query("SELECT a.status, COUNT(a) FROM Allocation a WHERE a.offer.partner.id = :partnerId GROUP BY a.status")
+	List<Object[]> countGroupedByStatusForPartner(@Param("partnerId") Long partnerId);
 }

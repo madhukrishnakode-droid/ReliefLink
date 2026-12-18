@@ -46,4 +46,24 @@ public interface AidNeedRepo extends JpaRepository<AidNeed, Long>, JpaSpecificat
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT n FROM AidNeed n JOIN FETCH n.createdBy LEFT JOIN FETCH n.verifiedBy WHERE n.id = :id")
 	Optional<AidNeed> findByIdForUpdate(@Param("id") Long id);
+
+	@Query("SELECT n.status, COUNT(n) FROM AidNeed n GROUP BY n.status")
+	List<Object[]> countGroupedByStatus();
+
+	@Query("SELECT n.id, n.category, n.area, n.quantity, n.status, n.validUntil, n.urgency "
+		+ "FROM AidNeed n WHERE n.status NOT IN :excludedStatuses")
+	List<Object[]> findDashboardFulfilmentProjections(@Param("excludedStatuses") Collection<NeedStatus> excludedStatuses);
+
+	@Query("SELECT n FROM AidNeed n JOIN FETCH n.createdBy LEFT JOIN FETCH n.verifiedBy "
+		+ "WHERE n.status IN :activeStatuses AND (n.validUntil IS NULL OR n.validUntil > :now) "
+		+ "ORDER BY CASE n.urgency "
+		+ "WHEN com.relieflink.models.UrgencyLevel.CRITICAL THEN 1 "
+		+ "WHEN com.relieflink.models.UrgencyLevel.HIGH THEN 2 "
+		+ "WHEN com.relieflink.models.UrgencyLevel.MEDIUM THEN 3 "
+		+ "ELSE 4 END ASC, n.validUntil ASC, n.id ASC")
+	List<AidNeed> findTopUrgentActiveNeeds(
+		@Param("activeStatuses") Collection<NeedStatus> activeStatuses,
+		@Param("now") LocalDateTime now,
+		Pageable pageable
+	);
 }

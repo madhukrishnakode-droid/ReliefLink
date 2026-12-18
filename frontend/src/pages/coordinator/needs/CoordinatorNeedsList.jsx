@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getNeeds } from '../../../api/needApi';
 import { NeedStatusBadge, UrgencyBadge } from '../../../components/NeedBadges';
 import {
@@ -17,6 +17,7 @@ function formatDateTime(value) {
 }
 
 export default function CoordinatorNeedsList() {
+  const [searchParams] = useSearchParams();
   const [needs, setNeeds] = useState([]);
   const [pageInfo, setPageInfo] = useState({
     page: 0,
@@ -26,18 +27,19 @@ export default function CoordinatorNeedsList() {
     first: true,
     last: true
   });
-  const [filters, setFilters] = useState({
-    search: '',
-    category: '',
-    urgency: '',
-    status: '',
-    area: '',
+  const [filters, setFilters] = useState(() => ({
+    search: searchParams.get('search') || '',
+    category: searchParams.get('category') || '',
+    urgency: searchParams.get('urgency') || '',
+    status: searchParams.get('status') || '',
+    activeOnly: searchParams.get('activeOnly') === 'true',
+    area: searchParams.get('area') || '',
     from: '',
     to: '',
     sort: 'createdAt,desc',
     page: 0,
     size: 10
-  });
+  }));
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState('');
 
@@ -86,6 +88,7 @@ export default function CoordinatorNeedsList() {
       category: '',
       urgency: '',
       status: '',
+      activeOnly: false,
       area: '',
       from: '',
       to: '',

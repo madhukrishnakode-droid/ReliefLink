@@ -53,12 +53,13 @@ public class CoordinatorAllocationController {
 			@RequestParam(required = false) Long offerId,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+			@RequestParam(defaultValue = "false") boolean activeOnly,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "10") int size,
 			@RequestParam(defaultValue = "createdAt,desc") String sort) {
 		return ResponseEntity.ok(
 			allocationService.getCoordinatorAllocations(
-				search, status, category, area, needId, offerId, from, to, page, size, sort
+				search, status, category, area, needId, offerId, from, to, activeOnly, page, size, sort
 			)
 		);
 	}

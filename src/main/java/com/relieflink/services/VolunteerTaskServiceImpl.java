@@ -70,6 +70,7 @@ public class VolunteerTaskServiceImpl implements VolunteerTaskService {
 			DispatchStatus status,
 			LocalDate plannedDate,
 			Boolean overdue,
+			boolean upcoming,
 			int page,
 			int size,
 			String sort) {
@@ -93,6 +94,7 @@ public class VolunteerTaskServiceImpl implements VolunteerTaskService {
 			status,
 			plannedDate,
 			overdue,
+			upcoming,
 			now,
 			sortSpec
 		);
@@ -224,6 +226,7 @@ public class VolunteerTaskServiceImpl implements VolunteerTaskService {
 			DispatchStatus status,
 			LocalDate plannedDate,
 			Boolean overdue,
+			boolean upcoming,
 			LocalDateTime now,
 			SortSpec sortSpec) {
 		return (root, query, cb) -> {
@@ -254,6 +257,14 @@ public class VolunteerTaskServiceImpl implements VolunteerTaskService {
 				root.<LocalDateTime>get("plannedDeliveryAt"),
 				root.<LocalDateTime>get("plannedAt")
 			);
+
+			if (upcoming && status == null) {
+				predicates.add(root.get("status").in(DispatchStatus.ASSIGNED, DispatchStatus.ACCEPTED));
+				predicates.add(cb.or(
+					cb.isNull(effectiveDelivery),
+					cb.greaterThanOrEqualTo(effectiveDelivery, now)
+				));
+			}
 
 			if (plannedDate != null) {
 				LocalDateTime dayStart = plannedDate.atStartOfDay();

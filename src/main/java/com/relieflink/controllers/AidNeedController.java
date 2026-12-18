@@ -60,11 +60,12 @@ public class AidNeedController {
 			@RequestParam(required = false) String area,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+			@RequestParam(defaultValue = "false") boolean activeOnly,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "10") int size,
 			@RequestParam(defaultValue = "createdAt,desc") String sort) {
 		return ResponseEntity.ok(
-			aidNeedService.getNeeds(search, category, urgency, status, area, from, to, page, size, sort)
+			aidNeedService.getNeeds(search, category, urgency, status, area, from, to, activeOnly, page, size, sort)
 		);
 	}
 

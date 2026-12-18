@@ -32,4 +32,7 @@ public interface PartnerRepo extends JpaRepository<PartnerOrganization, Long>, J
 
 	@Query("SELECT p FROM PartnerOrganization p JOIN FETCH p.user LEFT JOIN FETCH p.verifiedBy WHERE p.id = :id")
 	Optional<PartnerOrganization> findDetailsById(@Param("id") Long id);
+
+	@Query("SELECT p.verificationStatus, COUNT(p) FROM PartnerOrganization p GROUP BY p.verificationStatus")
+	List<Object[]> countGroupedByVerificationStatus();
 }

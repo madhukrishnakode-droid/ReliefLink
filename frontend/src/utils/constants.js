@@ -116,3 +116,34 @@ export const DISCREPANCY_TYPES = [
   'RECIPIENT_UNAVAILABLE',
   'OTHER'
 ];
+
+export const DASHBOARD_STATUS_COLORS = {
+  VERIFIED: '#198754',
+  CONFIRMED: '#198754',
+  FULFILLED: '#198754',
+  AVAILABLE: '#198754',
+  OPEN: '#0d6efd',
+  ASSIGNED: '#0d6efd',
+  ACCEPTED: '#0d6efd',
+  SCHEDULED: '#0dcaf0',
+  PENDING: '#ffc107',
+  UNDER_REVIEW: '#ffc107',
+  PARTIALLY_FULFILLED: '#6f42c1',
+  PICKED_UP: '#6f42c1',
+  DELIVERED: '#20c997',
+  EXHAUSTED: '#fd7e14',
+  REJECTED: '#dc3545',
+  OVERDUE: '#dc3545',
+  CRITICAL: '#dc3545',
+  CANCELLED: '#6c757d',
+  EXPIRED: '#adb5bd',
+  WITHDRAWN: '#6c757d'
+};
+
+export function formatDashboardDateTime(value) {
+  if (!value) {
+    return '—';
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+}

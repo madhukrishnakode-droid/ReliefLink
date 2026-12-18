@@ -14,15 +14,13 @@ ReliefLink is a full-stack Disaster Resource Coordination platform that connects
 - **Module 6 – Resource Matching and Allocation:** Completed
 - **Module 7 – Dispatch and Volunteer Management:** Completed
 - **Module 8 – Delivery and Verified Fulfilment:** Completed
-  - Extended `DispatchTask` (`reportedDeliveredQty`, `deliveryRemarks`, `discrepancyType`, `discrepancyRemarks`, `discrepancyReportedAt`) and `DeliveryProof` (`verificationStatus`, `verificationMethod`, nullable `acknowledgementCodeHash`, `acknowledgementIssuedAt`, `acknowledgementExpiresAt`, `acknowledgementUsedAt`, `acknowledgementAttemptCount`, `acknowledgementGenerationCount`, `lastAcknowledgementGeneratedAt`, `submittedBy`, `submittedAt`, `reviewedBy`, `reviewedAt`, `rejectionReason`, `reviewRemarks`, `@Version`)
-  - Volunteer physical handover & evidence lifecycle (`PATCH /api/volunteer/tasks/{id}/pickup`, `PATCH /api/volunteer/tasks/{id}/deliver`, `POST /api/volunteer/tasks/{id}/discrepancy`, `POST /api/volunteer/tasks/{id}/acknowledge`, `POST /api/volunteer/tasks/{id}/proof` [JSON & multipart <= 5 MB], `POST /api/volunteer/tasks/{id}/request-review`, `GET /api/volunteer/tasks/{id}/proof`)
-  - Secure single-use 6-digit recipient acknowledgement codes (`SecureRandom`, BCrypt-hashed, `REQUIRES_NEW` attempt tracking, configurable 24h expiry, 5 failed attempts limit, 30s regeneration cooldown, 5 max generations, `Cache-Control: no-store`)
-  - Coordinator delivery verification queue & review endpoints (`POST /api/coordinator/dispatch/{id}/acknowledgement-code`, `GET /api/coordinator/deliveries/pending`, `GET /api/coordinator/deliveries`, `GET /api/coordinator/deliveries/{dispatchId}`, `GET /api/coordinator/deliveries/{dispatchId}/evidence`, `PATCH /api/coordinator/deliveries/{dispatchId}/confirm`, `PATCH /api/coordinator/deliveries/{dispatchId}/reject`)
-  - Authoritative transactional `FulfilmentService` atomically updating `DeliveryProof` (`VERIFIED`), `DispatchTask` (`CONFIRMED`), `Allocation` (`FULFILLED`), centralized `QuantityAccountingService` balances, and `AidNeed.status` (`PARTIALLY_FULFILLED` / `FULFILLED`; preserving `EXPIRED` if incomplete) under pessimistic row locks
-  - Partner read-only verified contribution history (`GET /api/partner/contributions`) enforcing strict organization isolation and excluding unverified deliveries
-  - React pages and components (`VerificationStatusBadge`, `CoordinatorDeliveriesList`, `CoordinatorDeliveryDetails`, `PartnerContributionsList`, extended `VolunteerTaskDetails`, `CoordinatorDispatchDetails`, `CoordinatorNeedDetails`, `PartnerAllocationDetails`, `QuantityProgressBar` fulfilment %, and role navigation)
+- **Module 9 – Role-Based Dashboards:** Completed
+  - Read-only role-scoped dashboard services (`CoordinatorDashboardServiceImpl`, `PartnerDashboardServiceImpl`, `VolunteerDashboardServiceImpl`) using database aggregate counts, batch allocation sums, centralized quantity accounting, verified fulfilment logic, and overdue dispatch detection
+  - REST dashboard endpoints (`GET /api/coordinator/dashboard`, `GET /api/partner/dashboard`, `GET /api/volunteer/dashboard`) enforcing `@PreAuthorize` + principal-derived ownership, gracefully returning onboarding prompts when a partner has no organization profile yet
+  - Aligned destination list API filters (`activeOnly=true` on community needs and coordinator/partner allocations; `upcoming=true` on volunteer tasks) and frontend URL `searchParams` initialization across management list pages
+  - Interactive React dashboards (`CoordinatorDashboard`, `PartnerDashboard`, `VolunteerDashboard`), shared Recharts visualizations (need lifecycle donut, category & area average fulfilment bar charts, offer resource breakdown stacked bars, offer status donut, volunteer task status donut & 4-week verified delivery bar chart), responsive Bootstrap grids, skeleton loading, error retry preserving prior data, and 60s visibility-aware polling + manual refresh via `useDashboardPolling`
 
-Upcoming modules (not yet implemented): Role-Based Dashboards (Module 9), Reports and Analytics (Module 10), Notifications and Audit History (Module 11), and Final Integration and Testing (Module 12).
+Upcoming modules (not yet implemented): Reports and Analytics (Module 10), Notifications and Audit History (Module 11), and Final Integration and Testing (Module 12).
 
 ## Technology Stack & Versions
 
@@ -110,7 +108,20 @@ Upcoming modules (not yet implemented): Role-Based Dashboards (Module 9), Report
 
 **Concurrency & Accounting Guarantees:** `FulfilmentService` acquires pessimistic row locks (`AidNeed` -> `ResourceOffer` -> `Allocation` -> `DispatchTask` -> `DeliveryProof`) in deterministic lock order, prevents double-fulfilment via optimistic `@Version` + DB status checks, and updates `AidNeed.status` (`PARTIALLY_FULFILLED` / `FULFILLED`, or retains `EXPIRED` when incomplete).
 
-**Known Scope Limitations & Module 9 Dependencies:** Evidence file uploads use local filesystem storage (`uploads/delivery-proofs`, excluded from Git) rather than external object storage. Role-based dashboard KPIs, analytics charts, and notification centers remain reserved for Modules 9–11.
+### Role-Based Dashboards (Module 9)
+- **Endpoints:**
+  - `GET /api/coordinator/dashboard` (`ROLE_COORDINATOR`): Needs, verified-org active available offers, active allocations, distinct volunteers, dispatch & distinct delivery verification metrics, need lifecycle distribution, category/area verified fulfilment percentages, urgent needs, overdue dispatches, pending verifications, attention items, and top 8 recent audit events.
+  - `GET /api/partner/dashboard` (`ROLE_PARTNER`): Organization verification status (including onboarding prompt if missing), offer lifecycle distribution, centralized per-offer quantity breakdown (`remainingUncommittedQuantity` vs `currentlyAllocatableQuantity`), recent allocations, recent verified contributions, and attention items.
+  - `GET /api/volunteer/dashboard` (`ROLE_VOLUNTEER`): Personal task counts, overdue indicator, task lifecycle distribution, 4-week rolling verified delivery activity chart, actionable & upcoming task previews, recent verified completed deliveries, and attention items.
+- **Metric & Verified Fulfilment Formulas:**
+  - **Open Needs:** Verified needs in `OPEN`, `PARTIALLY_FULFILLED`, `PARTIALLY_ALLOCATED`, or `ALLOCATED` whose `validUntil` has not passed and `verifiedDeliveredQuantity < quantity`.
+  - **Eligible Need Fulfilment Denominator:** Verified needs excluding `PENDING`, `REJECTED`, and `CANCELLED` (expired verified needs remain included so unmet historical demand is not hidden).
+  - **Average Verified Need Fulfilment (%):** `avg(min(verifiedDeliveredQty, requiredQty) / requiredQty) * 100` across eligible needs (`null` when 0 eligible needs). Incompatible units (`KG`, `LITRE`, `PIECE`, etc.) are never summed across categories or areas.
+  - **Fully Fulfilled Need Rate (%):** `(count(FULFILLED eligible needs) / count(eligible needs)) * 100`.
+  - **Uncommitted vs Currently Allocatable Offer Quantity:** Uncommitted = `max(0, offered - reserved - verifiedDelivered)`. Currently allocatable equals uncommitted only when the partner organization is `VERIFIED`, offer status is active, and `now` is within `[availableFrom, availableUntil)`; otherwise `0`.
+  - **Overdue Tasks:** Active tasks (`ASSIGNED`, `ACCEPTED`, `PICKED_UP`) past `COALESCE(plannedDeliveryAt, plannedAt)`. `DELIVERED` awaiting verification is never marked overdue.
+- **Data Refresh & Authorization:** Dashboards use strict `@PreAuthorize` + principal-derived ownership (cross-role access returns `403`), abort stale in-flight requests, refresh every 60s when visible and on focus/manual refresh, and preserve previously loaded state on recoverable refresh errors.
+- **Known Scope Limitations & Dependencies for Module 10:** Custom date-range analytical reports, exportable CSV/PDF reporting, and centralized notifications remain out of scope for Module 9 and belong to Modules 10–11. Evidence file uploads continue to use local filesystem storage (`uploads/delivery-proofs`, excluded from Git).
 
 ## MySQL Configuration & Environment Variables
 
@@ -141,15 +152,20 @@ Required environment variables (see [.env.example](.env.example)):
 ## Setup, Startup & Testing Instructions
 
 ```powershell
-# Run all backend integration tests against isolated relieflink_test DB
+# Run all 47 backend integration tests (across 10 test classes) against isolated relieflink_test DB
 .\mvnw.cmd clean test
 
 # Start Spring Boot backend
 .\mvnw.cmd spring-boot:run
 
-# Frontend tests and production build (inside frontend/)
+# Run all 42 frontend tests (across 8 Vitest suites) and production build (inside frontend/)
 npm install
 npm test
 npm run dev
 npm run build
 ```
+
+## Latest Verified Results (Module 9)
+- **Backend (`.\mvnw.cmd clean test`):** `47 passed, 0 failed, 0 errors, 0 skipped` across 10 test classes (including `RoleDashboardsIntegrationTest` covering empty data, 401/403 authorization, partner/volunteer data isolation, read-only guarantees, and full 34-step E2E dashboard consistency).
+- **Frontend (`npm test` + `npm run build`):** `8 test files passed, 42 tests passed` (Vitest/JSDOM); `vite build` succeeded cleanly.
+- **Live Server Latency Sample (`relieflink` MySQL):** Coordinator dashboard `227 ms` cold / `83 ms` warm; Partner dashboard `158 ms` cold / `63 ms` warm; Volunteer dashboard `39 ms` cold / `18 ms` warm.

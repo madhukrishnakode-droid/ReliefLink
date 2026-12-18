@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getCoordinatorOffers } from '../../../api/offerApi';
 import OfferStatusBadge from '../../../components/OfferStatusBadge';
 import {
@@ -17,6 +17,7 @@ function formatDateTime(value) {
 }
 
 export default function CoordinatorOffersList() {
+  const [searchParams] = useSearchParams();
   const [offers, setOffers] = useState([]);
   const [pageInfo, setPageInfo] = useState({
     page: 0,
@@ -26,19 +27,19 @@ export default function CoordinatorOffersList() {
     first: true,
     last: true
   });
-  const [filters, setFilters] = useState({
-    search: '',
-    category: '',
+  const [filters, setFilters] = useState(() => ({
+    search: searchParams.get('search') || '',
+    category: searchParams.get('category') || '',
     unit: '',
-    area: '',
-    status: '',
+    area: searchParams.get('area') || '',
+    status: searchParams.get('status') || '',
     from: '',
     to: '',
-    includeInactive: false,
+    includeInactive: searchParams.get('includeInactive') === 'true',
     sort: 'availableUntil,asc',
     page: 0,
     size: 10
-  });
+  }));
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState('');
 
