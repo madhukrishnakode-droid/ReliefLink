@@ -55,8 +55,9 @@ describe('Admin Role Separation & UX Simplification Frontend', () => {
       verifiedOrganizations: 2,
       rejectedOrganizations: 0,
       totalCoordinators: 3,
+      pendingCoordinators: 0,
       activeCoordinators: 3,
-      unassignedCoordinatorsCount: 1,
+      unassignedCoordinators: 1,
       totalPartners: 4,
       totalVolunteers: 4,
       totalNeeds: 8,
@@ -69,11 +70,11 @@ describe('Admin Role Separation & UX Simplification Frontend', () => {
       pendingDeliveries: 1,
       overdueTasks: 0,
       pendingOrganizationPreviews: [],
-      unassignedCoordinators: [
+      unassignedCoordinatorPreviews: [
         { id: 7, name: 'New Coord', email: 'newcoord@relieflink.org', createdAt: '2026-12-18T10:00:00' }
       ],
       attentionItems: [],
-      recentActivities: [],
+      recentActivity: [],
       generatedAt: '2026-12-18T12:00:00'
     });
 

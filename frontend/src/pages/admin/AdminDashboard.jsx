@@ -19,6 +19,21 @@ export default function AdminDashboard() {
   );
   const [showSecondary, setShowSecondary] = useState(false);
 
+  const unassignedCoordinatorList = Array.isArray(data?.unassignedCoordinatorPreviews)
+    ? data.unassignedCoordinatorPreviews
+    : Array.isArray(data?.unassignedCoordinators)
+      ? data.unassignedCoordinators
+      : [];
+  const unassignedCount =
+    typeof data?.unassignedCoordinators === 'number'
+      ? data.unassignedCoordinators
+      : (data?.unassignedCoordinatorsCount ?? unassignedCoordinatorList.length);
+  const recentActivityList = Array.isArray(data?.recentActivity)
+    ? data.recentActivity
+    : Array.isArray(data?.recentActivities)
+      ? data.recentActivities
+      : [];
+
   return (
     <div data-testid="admin-dashboard">
       <DashboardHeader
@@ -61,7 +76,7 @@ export default function AdminDashboard() {
               <DashboardStatCard
                 title="Field Coordinators"
                 value={data.activeCoordinators}
-                subtitle={`Total ${data.totalCoordinators} • Pending ${data.pendingCoordinators ?? 0} • Unassigned ${data.unassignedCoordinators ?? data.unassignedCoordinatorsCount ?? 0}`}
+                subtitle={`Total ${data.totalCoordinators} • Pending ${data.pendingCoordinators ?? 0} • Unassigned ${unassignedCount}`}
                 tone="info"
                 to={
                   (data.pendingCoordinators ?? 0) > 0
@@ -204,13 +219,13 @@ export default function AdminDashboard() {
                   </Link>
                 </div>
                 <div className="card-body p-0">
-                  {(data.unassignedCoordinators || []).length === 0 ? (
+                  {unassignedCoordinatorList.length === 0 ? (
                     <div className="p-3">
                       <DashboardEmptyState message="All active Field Coordinators have assigned service areas." />
                     </div>
                   ) : (
                     <ul className="list-group list-group-flush">
-                      {data.unassignedCoordinators.map((coord) => (
+                      {unassignedCoordinatorList.map((coord) => (
                         <li key={coord.id} className="list-group-item d-flex justify-content-between align-items-center">
                           <div>
                             <div className="fw-semibold">{coord.name}</div>
@@ -228,7 +243,7 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          <DashboardActivityList activities={data.recentActivities} />
+          <DashboardActivityList activities={recentActivityList} />
         </>
       ) : null}
     </div>

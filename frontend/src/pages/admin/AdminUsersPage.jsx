@@ -275,7 +275,7 @@ export default function AdminUsersPage() {
                 <div className="col-md-4"><strong>Status:</strong> {selectedUser.active ? 'Active' : 'Inactive'}</div>
                 {selectedUser.organizationName && (
                   <div className="col-md-6">
-                    <strong>Organization:</strong> {selectedUser.organizationName} ({selectedUser.organizationStatus})
+                    <strong>Organization:</strong> {selectedUser.organizationName} ({selectedUser.organizationVerificationStatus || selectedUser.organizationStatus})
                   </div>
                 )}
                 {selectedUser.role === ROLES.COORDINATOR && (
@@ -287,7 +287,8 @@ export default function AdminUsersPage() {
                   </div>
                 )}
                 <div className="col-md-6">
-                  <strong>Active Volunteer Dispatches:</strong> {selectedUser.activeVolunteerTaskCount ?? 0}
+                  <strong>Active Volunteer Dispatches:</strong>{' '}
+                  {selectedUser.activeAssignedTasksCount ?? selectedUser.activeVolunteerTaskCount ?? 0}
                 </div>
               </div>
             </div>

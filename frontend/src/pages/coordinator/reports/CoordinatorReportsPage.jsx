@@ -139,9 +139,14 @@ export default function CoordinatorReportsPage({
   const seqRef = useRef(0);
 
   useEffect(() => {
-    setPage(0);
-    setSort(defaultSortFor(reportType));
-    setFilters((prev) => ({ ...prev, status: '', verificationStatus: '' }));
+    setPage((prev) => (prev === 0 ? prev : 0));
+    const nextSort = defaultSortFor(reportType);
+    setSort((prev) => (prev === nextSort ? prev : nextSort));
+    setFilters((prev) =>
+      prev.status === '' && prev.verificationStatus === ''
+        ? prev
+        : { ...prev, status: '', verificationStatus: '' }
+    );
   }, [reportType]);
 
   const loadReport = useCallback(async () => {
