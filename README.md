@@ -1,165 +1,138 @@
 # ReliefLink
 
-ReliefLink is a full-stack Disaster Resource Coordination platform that connects partner organizations, field coordinators, and volunteers to coordinate verified community needs, resource offers, allocations, and field deliveries.
+ReliefLink is a full-stack non-emergency Disaster Resource Coordination platform connecting **partner organizations**, **field coordinators**, and **volunteers** to register and verify community resource needs, publish available partner offers, match and reserve quantities without over-allocation, coordinate dispatch pickups and deliveries, verify fulfilment, inspect role-based dashboards and analytical reports, and maintain persistent notifications and audit history.
 
-> **Disclaimer:** ReliefLink is intended for non-emergency humanitarian resource coordination and is not a replacement for official emergency services. Immediate threats to life or safety must be directed to official emergency services.
+> **Non-Emergency Safety Notice:** ReliefLink is intended for non-emergency humanitarian resource coordination and is **not** a replacement for official emergency services. Immediate threats to life or safety must always be directed to official emergency services.
 
-## Current Implementation Status
+---
 
-- **Module 1 – Project Foundation:** Completed
-- **Module 2 – Authentication and Authorization:** Completed
-- **Module 3 – Partner Organization Management:** Completed
-- **Module 4 – Community Needs Management:** Completed
-- **Module 5 – Resource Offer Management:** Completed
-- **Module 6 – Resource Matching and Allocation:** Completed
-- **Module 7 – Dispatch and Volunteer Management:** Completed
-- **Module 8 – Delivery and Verified Fulfilment:** Completed
-- **Module 9 – Role-Based Dashboards:** Completed
-- **Module 10 – Reports and Analytics:** Completed
-  - Read-only analytical services (`ReportServiceImpl`, `ReportExportServiceImpl`, `ReportValidationSupport`) reusing Module 6 centralized accounting, Module 8 verified fulfilment logic, and Module 9 KPI definitions
-  - System-wide coordinator endpoints (`GET /api/reports/overview`, `/needs`, `/categories`, `/areas`, `/resources`, `/allocations`, `/deliveries`, `/fulfilment`, `/partners`, `/volunteers`, `/trends`, `/impact`, and `/{reportType}/export`) plus organization-scoped partner endpoints (`GET /api/partner/reports/contributions`, `/resources`, and `/export` routes)
-  - Server-side multi-criteria filter validation, allowlisted sorting, default 20-row pagination (max 100), date-only inclusive end-day `[from 00:00, to+1d 00:00)` semantics, `COHORT` vs `VERIFICATION_ACTIVITY` fulfilment modes, unit-safe grouping, delivery/verification delay calculations, chronological zero-filled trends (`DAILY`/`WEEKLY`/`MONTHLY`), and SDG-aligned operational indicators
-  - Hardened RFC-4180 UTF-8 CSV export (`Content-Disposition`, `nosniff`, `no-store`) with OWASP formula-injection neutralization, configurable `max-export-rows` (`5000`) fail-fast (`413`) protection, and `REPORT_EXPORTED` audit logging on successful exports only
-  - Responsive React Reports workspace (`CoordinatorReportsPage`, `PartnerReportsPage`, shared `ReportFilters`, `ReportHeader`, `ReportSummaryCards`, `ReportChart`, `ReportTable`, `ExportCSVButton`) with role route protection and Navbar links
+## 1. Problem Statement & Proposed Solution
 
-Upcoming modules (not yet implemented): Notifications and Audit History (Module 11) and Final Integration and Testing (Module 12).
+During non-emergency humanitarian recovery, resource coordination frequently breaks down across fragmented spreadsheets: partner contributions lack verification, requests risk double-allocation across teams, unverified physical drop-offs inflate delivery numbers, and coordinators lack category/area visibility.
 
-## Technology Stack & Versions
+ReliefLink addresses these gaps through:
+- **Verified Onboarding & Eligibility:** Partner organizations (`PENDING -> VERIFIED | REJECTED`) and community needs (`PENDING -> OPEN | REJECTED`) require coordinator verification before entering matching.
+- **Deterministic Matching & Acid-Safe Allocation:** Rule-based matching filters compatible `category`, exact `unit`, active `[availableFrom, availableUntil)` windows, and prioritizes same-area and full coverage under `READ_COMMITTED` + pessimistic row locking (`AidNeed -> ResourceOffer`).
+- **Verified Fulfilment Accounting:** Reporting physical delivery (`DELIVERED`) does **not** credit fulfilment until a 6-digit recipient acknowledgement code (`BCrypt`-hashed, attempt/expiry bounded) or manual coordinator evidence review confirms delivery (`CONFIRMED`, `FULFILLED`).
+- **Operational Visibility:** Live database-driven dashboards, 12 analytical reports with formula-safe CSV exports, role-scoped in-app notifications + scheduled reminders, and immutable coordinator audit history.
 
-- **Backend:** Java 27 (`<java.version>17</java.version>`), Spring Boot `4.2.0` (Web MVC, Data JPA/Hibernate, Spring Security, Bean Validation), JJWT `0.12.6`, Lombok, `BCryptPasswordEncoder`, MySQL Connector/J, Maven Wrapper
-- **Frontend:** React 19, Vite 6, React Router 7, Axios, Bootstrap 5, Recharts 2, Vitest + React Testing Library
-- **Database:** MySQL 8.0 (`relieflink` schema; `relieflink_test` for isolated test runs)
+---
 
-## Resource Categories, Units & Lifecycle Rules (Modules 4 & 5)
+## 2. Module Implementation Status (Modules 1–12)
 
-- **Categories:** `FOOD`, `WATER`, `CLOTHING`, `SHELTER`, `HYGIENE`, `MEDICAL_SUPPLIES`, `OTHER`
-- **Units:** `KG`, `LITRE` (fractional allowed); `PACKET`, `PIECE`, `KIT`, `BOX`, `UNIT` (whole integers only)
-- **Offer Statuses:** `AVAILABLE` (shows `UPCOMING` badge in UI before `availableFrom`), `EXHAUSTED`, `EXPIRED`, `WITHDRAWN`
-- **Availability Rules:** `availableFrom <= availableUntil` and `availableUntil` must be in the future; future `availableFrom` is allowed on publication, and matching excludes offers before `availableFrom` or at/after `availableUntil`.
-- **Quantity Accounting (Centralized in Module 6):**
-  - `activeReservedQuantity` = sum of `Allocation.allocatedQty` in `RESERVED`, `PROPOSED`, `CONFIRMED`, `DISPATCHED`, or unverified `DELIVERED`
-  - `verifiedDeliveredQuantity` = sum of `Allocation.allocatedQty` in `FULFILLED` (or `DELIVERED` backed by confirmed `DeliveryProof` in Module 8)
-  - `remainingAllocatableQuantity = max(0, totalQuantity - activeReservedQuantity - verifiedDeliveredQuantity)`
-  - `remainingUnfulfilledQuantity = max(0, totalQuantity - verifiedDeliveredQuantity)` (`CANCELLED` allocations excluded; unverified dispatch `DELIVERED` does not count as verified delivered)
+| Module | Name | Status |
+|---|---|---|
+| 1 | Project Foundation | Completed |
+| 2 | Authentication and Authorization | Completed |
+| 3 | Partner Organization Management | Completed |
+| 4 | Community Needs Management | Completed |
+| 5 | Resource Offer Management | Completed |
+| 6 | Resource Matching and Allocation | Completed |
+| 7 | Dispatch and Volunteer Management | Completed |
+| 8 | Delivery and Verified Fulfilment | Completed |
+| 9 | Role-Based Dashboards | Completed |
+| 10 | Reports and Analytics | Completed |
+| 11 | Notifications and Audit History | Completed |
+| 12 | Final Integration and Testing | Completed (with live browser check documented below) |
 
-## API Endpoints
+---
 
-### Authentication & Health
-- `GET /api/health`, `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
+## 3. User Roles (Strictly 3 Roles)
 
-### Partner Organization & Verification
-- Partner (`ROLE_PARTNER`): `POST /api/partners`, `GET /api/partners/me`, `PUT /api/partners/me`, `POST /api/partners/me/resubmit`
-- Coordinator (`ROLE_COORDINATOR`): `GET /api/coordinator/partners`, `GET /api/coordinator/partners/{id}`, `PATCH /api/coordinator/partners/{id}/approve`, `PATCH /api/coordinator/partners/{id}/reject`
+1. **`COORDINATOR` (Field Coordinator):** Verifies partner organizations, registers/verifies/cancels needs, matches compatible offers, creates/cancels allocations, assigns/reassigns/reschedules/cancels dispatches, generates acknowledgement codes, reviews delivery proofs, monitors dashboards/reports, and audits system history. Cannot be self-registered publicly.
+2. **`PARTNER` (Partner Organization):** Registers one organization profile, updates/resubmits rejected profiles, publishes/updates/withdraws resource offers once verified, views own allocations, contributions, dashboards, and partner reports.
+3. **`VOLUNTEER` (Volunteer):** Accepts/declines assigned dispatch tasks, confirms pickup, records physical delivery and discrepancies, submits recipient acknowledgement codes or delivery evidence, and tracks personal dashboard/task history.
 
-### Community Needs (`ROLE_COORDINATOR`)
-- `POST /api/coordinator/needs`, `GET /api/coordinator/needs`, `GET /api/coordinator/needs/{id}`, `PUT /api/coordinator/needs/{id}`, `PATCH /api/coordinator/needs/{id}/verify`, `PATCH /api/coordinator/needs/{id}/reject`, `PATCH /api/coordinator/needs/{id}/cancel`
+---
 
-### Resource Offers
-- Partner (`ROLE_PARTNER`):
-  - `POST /api/partner/offers` – Publish offer (requires `VERIFIED` partner organization, `201 Created`)
-  - `GET /api/partner/offers` – Paginated/filtered list of owned offers (`404` if organization not yet registered)
-  - `GET /api/partner/offers/{id}` – Owned offer details (`404` if missing or owned by another partner)
-  - `PUT /api/partner/offers/{id}` – Update offer (requires `VERIFIED` org; locks category/unit/area and enforces `quantity >= committedQty` when commitments exist; blocks `EXPIRED`/`WITHDRAWN`/`EXHAUSTED`)
-  - `PATCH /api/partner/offers/{id}/withdraw` – Withdraw offer with required `reason` (`409` if active commitments exist or already inactive)
-- Coordinator (`ROLE_COORDINATOR`):
-  - `GET /api/coordinator/offers` – Paginated/filtered discovery (defaults to `VERIFIED` org, `AVAILABLE`, active availability window, remaining quantity > 0; `includeInactive=true` or `status` filter exposes history)
-  - `GET /api/coordinator/offers/{id}` – Read-only offer & authorized partner coordination details
+## 4. Technology Stack & Verified Versions
 
-### Resource Matching & Allocations (Module 6)
-- Coordinator (`ROLE_COORDINATOR`):
-  - `GET /api/coordinator/matching/needs` – Prioritized eligible needs (`OPEN` / `PARTIALLY_FULFILLED`, non-expired, remaining > 0)
-  - `GET /api/coordinator/matching/needs/{needId}/offers` – Ranked compatible verified offers (same-area priority, full-coverage priority, earliest availability expiry)
-  - `POST /api/coordinator/allocations` – Reserve quantity with pessimistic locking and `requestId` idempotency (`201 Created`)
-  - `GET /api/coordinator/allocations` & `GET /api/coordinator/allocations/{id}` – Search, filter, inspect allocations and quantity snapshots
-  - `PATCH /api/coordinator/allocations/{id}/cancel` – Cancel `RESERVED` allocation, release reservation, restore eligible `OfferStatus`
-- Partner (`ROLE_PARTNER`):
-  - `GET /api/partner/allocations` & `GET /api/partner/allocations/{id}` – Read-only organization-scoped allocation visibility & dispatch handover schedule without exposing sensitive beneficiary creator details
+- **Java:** Java `27.0.1.1` (`pom.xml` `<java.version>17</java.version>`)
+- **Backend:** Spring Boot `4.2.0` (`spring-boot-starter-webmvc`, `data-jpa`/Hibernate ORM `7.4.15.Final`, `security`, `validation`, `devtools`), JJWT `0.12.6`, `BCryptPasswordEncoder`, Lombok, MySQL Connector/J, Maven Wrapper (`./mvnw`)
+- **Database:** MySQL `8.0.46` (`relieflink` schema; `relieflink_test` for isolated integration tests)
+- **Frontend:** Node.js `v22.16.0`, npm `10.9.2`, React `19.0.0`, Vite `6.2.0`, React Router `7.4.0`, Axios `1.8.4`, Bootstrap `5.3.3`, Recharts `2.15.1`, Vitest `5.1.2` + React Testing Library `16.3.3`
 
-### Dispatch & Volunteer Management (Module 7)
-- Coordinator (`ROLE_COORDINATOR`):
-  - `GET /api/coordinator/dispatch/eligible-allocations` – Paginated `RESERVED` allocations ready for dispatch
-  - `GET /api/coordinator/volunteers` & `GET /api/coordinator/volunteers/{id}` – Registered volunteers, workload counts, and active scheduled commitments
-  - `POST /api/coordinator/dispatch` – Assign volunteer, validate pickup/delivery windows & volunteer overlap, transition allocation `RESERVED -> DISPATCHED` (`201 Created`)
-  - `GET /api/coordinator/dispatch` & `GET /api/coordinator/dispatch/{id}` – Filter, sort, detect overdue tasks, inspect details and audit history
-  - `PATCH /api/coordinator/dispatch/{id}/reassign` – Reassign before pickup (`ASSIGNED`/`ACCEPTED`/`DECLINED`), reset acceptance to `ASSIGNED`
-  - `PATCH /api/coordinator/dispatch/{id}/reschedule` – Update pickup/delivery window before pickup; resets `ACCEPTED` to `ASSIGNED` on schedule change
-  - `PATCH /api/coordinator/dispatch/{id}/cancel` – Cancel before pickup (`ASSIGNED`/`ACCEPTED`/`DECLINED`), returning allocation to `RESERVED`
-  - `PATCH /api/coordinator/dispatch/{id}/replan` – Replan a `CANCELLED` dispatch whose allocation remains `RESERVED`
-- Volunteer (`ROLE_VOLUNTEER`):
-  - `GET /api/volunteer/tasks` & `GET /api/volunteer/tasks/{id}` – View assigned tasks and schedules
-  - `PATCH /api/volunteer/tasks/{id}/accept` – Accept an `ASSIGNED` task (`ACCEPTED`)
-  - `PATCH /api/volunteer/tasks/{id}/decline` – Decline an `ASSIGNED` task with required `reason` (`DECLINED`)
+---
 
-### Delivery & Verified Fulfilment (Module 8)
-- Volunteer (`ROLE_VOLUNTEER`):
-  - `PATCH /api/volunteer/tasks/{id}/pickup` – Confirm physical pickup (`ACCEPTED -> PICKED_UP`)
-  - `PATCH /api/volunteer/tasks/{id}/deliver` – Record delivery (`PICKED_UP -> DELIVERED`, validates `reportedDeliveredQty == allocatedQty`, initializes `PENDING` `DeliveryProof`)
-  - `POST /api/volunteer/tasks/{id}/discrepancy` – Report shortage/damage/recipient-unavailable discrepancy (sets discrepancy flags and moves verification to `UNDER_REVIEW`, blocking auto-verification via ack code)
-  - `POST /api/volunteer/tasks/{id}/acknowledge` – Submit 6-digit recipient acknowledgement code; verifies BCrypt hash, enforces attempt/expiry limits, triggers atomic fulfilment
-  - `POST /api/volunteer/tasks/{id}/proof` – Submit evidence URL/remarks or upload JPEG/PNG/PDF (`<= 5 MB`, stored outside web root in `APP_UPLOAD_DIR`) and transition to `UNDER_REVIEW`
-  - `POST /api/volunteer/tasks/{id}/request-review` – Request coordinator manual review when recipient acknowledgement code is unavailable
-  - `GET /api/volunteer/tasks/{id}/proof` – View verification status, review/rejection remarks, and audit metadata (never returns hashes or plaintext codes)
-- Coordinator (`ROLE_COORDINATOR`):
-  - `POST /api/coordinator/dispatch/{id}/acknowledgement-code` – Generate/regenerate 6-digit recipient acknowledgement code (`Cache-Control: no-store`, rate-limited)
-  - `GET /api/coordinator/deliveries/pending`, `GET /api/coordinator/deliveries`, `GET /api/coordinator/deliveries/{dispatchId}` – Search, filter, and inspect deliveries and verification queues
-  - `GET /api/coordinator/deliveries/{dispatchId}/evidence` – Stream uploaded evidence file (with `nosniff`) or return external evidence URL reference
-  - `PATCH /api/coordinator/deliveries/{dispatchId}/confirm` – Manually confirm `DELIVERED` task (`UNDER_REVIEW` -> `VERIFIED`, `CONFIRMED`, `FULFILLED`)
-  - `PATCH /api/coordinator/deliveries/{dispatchId}/reject` – Reject insufficient/invalid evidence (`-> REJECTED`) while keeping `DispatchTask` `DELIVERED` and resource reservation intact for resubmission
-- Partner (`ROLE_PARTNER`):
-  - `GET /api/partner/contributions` – Organization-scoped verified contribution history (`CONFIRMED` / `FULFILLED` deliveries only; unverified deliveries excluded)
+## 5. System Architecture & Database Relationships
 
-**Concurrency & Accounting Guarantees:** `FulfilmentService` acquires pessimistic row locks (`AidNeed` -> `ResourceOffer` -> `Allocation` -> `DispatchTask` -> `DeliveryProof`) in deterministic lock order, prevents double-fulfilment via optimistic `@Version` + DB status checks, and updates `AidNeed.status` (`PARTIALLY_FULFILLED` / `FULFILLED`, or retains `EXPIRED` when incomplete).
+Detailed architecture, full REST API contracts, traceability matrix, and demonstration guide are available in [docs/ARCHITECTURE_API_AND_DEMO.md](docs/ARCHITECTURE_API_AND_DEMO.md).
 
-### Role-Based Dashboards (Module 9)
-- **Endpoints:**
-  - `GET /api/coordinator/dashboard` (`ROLE_COORDINATOR`): Needs, verified-org active available offers, active allocations, distinct volunteers, dispatch & distinct delivery verification metrics, need lifecycle distribution, category/area verified fulfilment percentages, urgent needs, overdue dispatches, pending verifications, attention items, and top 8 recent audit events.
-  - `GET /api/partner/dashboard` (`ROLE_PARTNER`): Organization verification status (including onboarding prompt if missing), offer lifecycle distribution, centralized per-offer quantity breakdown (`remainingUncommittedQuantity` vs `currentlyAllocatableQuantity`), recent allocations, recent verified contributions, and attention items.
-  - `GET /api/volunteer/dashboard` (`ROLE_VOLUNTEER`): Personal task counts, overdue indicator, task lifecycle distribution, 4-week rolling verified delivery activity chart, actionable & upcoming task previews, recent verified completed deliveries, and attention items.
-- **Metric & Verified Fulfilment Formulas:**
-  - **Open Needs:** Verified needs in `OPEN`, `PARTIALLY_FULFILLED`, `PARTIALLY_ALLOCATED`, or `ALLOCATED` whose `validUntil` has not passed and `verifiedDeliveredQuantity < quantity`.
-  - **Eligible Need Fulfilment Denominator:** Verified needs excluding `PENDING`, `REJECTED`, and `CANCELLED` (expired verified needs remain included so unmet historical demand is not hidden).
-  - **Average Verified Need Fulfilment (%):** `avg(min(verifiedDeliveredQty, requiredQty) / requiredQty) * 100` across eligible needs (`null` when 0 eligible needs). Incompatible units (`KG`, `LITRE`, `PIECE`, etc.) are never summed across categories or areas.
-  - **Fully Fulfilled Need Rate (%):** `(count(FULFILLED eligible needs) / count(eligible needs)) * 100`.
-  - **Uncommitted vs Currently Allocatable Offer Quantity:** Uncommitted = `max(0, offered - reserved - verifiedDelivered)`. Currently allocatable equals uncommitted only when the partner organization is `VERIFIED`, offer status is active, and `now` is within `[availableFrom, availableUntil)`; otherwise `0`.
-  - **Overdue Tasks:** Active tasks (`ASSIGNED`, `ACCEPTED`, `PICKED_UP`) past `COALESCE(plannedDeliveryAt, plannedAt)`. `DELIVERED` awaiting verification is never marked overdue.
-- **Data Refresh & Authorization:** Dashboards use strict `@PreAuthorize` + principal-derived ownership (cross-role access returns `403`), abort stale in-flight requests, refresh every 60s when visible and on focus/manual refresh, and preserve previously loaded state on recoverable refresh errors.
-- **Known Scope Limitations & Dependencies for Module 10:** Replaced by Module 10 implementation below.
+```mermaid
+flowchart LR
+    Frontend["React 19 + Vite Frontend (Port 5173)"] -->|Bearer JWT + JSON| Security["Spring Security + JwtAuthenticationFilter"]
+    Security --> Controllers["24 REST Controllers (com.relieflink.controllers)"]
+    Controllers --> Services["Business, Accounting, Dashboard, Report, Notification & Audit Services"]
+    Services --> Repos["9 Spring Data JPA Repositories"]
+    Repos --> MySQL[("MySQL 8.0 (relieflink)")]
+```
 
-### Reports and Analytics (Module 10)
-- **Available Report Types & APIs:**
-  - Coordinator (`ROLE_COORDINATOR`): `/api/reports/overview`, `/needs`, `/categories`, `/areas`, `/resources`, `/allocations`, `/deliveries`, `/fulfilment`, `/partners`, `/volunteers`, `/trends`, `/impact`, and `/api/reports/{reportType}/export`
-  - Partner (`ROLE_PARTNER`): `/api/partner/reports/contributions`, `/api/partner/reports/resources`, `/api/partner/reports/contributions/export`, `/api/partner/reports/resources/export` (principal-derived organization isolation; returns empty onboarding state when no org exists)
-- **Date Filtering Semantics:** Supports `YYYY-MM-DD` (inclusive `[from 00:00:00, to+1d 00:00:00)`) and ISO date-time bounds: Needs/Categories/Areas/Offers/Allocations filter by `createdAt`; Deliveries by `COALESCE(deliveredAt, plannedDeliveryAt, plannedAt)`; Verified Fulfilment `COHORT` by `AidNeed.createdAt` vs `VERIFICATION_ACTIVITY` by `DeliveryProof.confirmedAt`; Partner Contributions by `confirmedAt`.
-- **Formulas:**
-  - **Resource Utilization:** Reservation `% = reserved / offered * 100`, Verified `% = verified / offered * 100`, Committed `% = (reserved + verified) / offered * 100`; uncommitted vs currently allocatable separated identically to Module 9.
-  - **Allocation Fulfilment Rate:** `fulfilled / (total - cancelled) * 100`.
-  - **Delivery Performance:** On-time rate evaluates non-cancelled delivered tasks with a valid deadline (`!deliveredAt.isAfter(plannedDeliveryAt)`), excluding pending verification and cancelled tasks; physical delivery delay (`max(0, deliveredAt - plannedDeliveryAt)`) and verification delay (`confirmedAt - deliveredAt`) reported in hours (latest planned deadline used; schedule diffs preserved in audit logs).
-  - **SDG-Aligned Operational Indicators:** Mapped across SDG 1, 2 (`FOOD`), 3 (`HYGIENE`/`MEDICAL_SUPPLIES`), 6 (`WATER`), 12 (offer utilization), and 17 (partner/volunteer participation) with explicit disclaimer (`not official UN SDG measurements`); `householdSizeBand` reports record counts without claiming unique households/lives saved.
-- **CSV Export & Security:** RFC-4180 UTF-8 CSV streaming up to `REPORTS_MAX_EXPORT_ROWS` (`5000`; throws `413` instead of silent truncation), prefix-neutralizes untrusted strings starting with `=`, `+`, `-`, `@`, `\t`, or `\r` while keeping numbers unquoted, omits secrets/hashes/private contacts, and records `REPORT_EXPORTED` `AuditEvent` after successful generation.
+```mermaid
+erDiagram
+    USERS ||--o| PARTNER_ORGANIZATIONS : "owns (1:1 PARTNER)"
+    USERS ||--o{ AID_NEEDS : "creates / verifies"
+    PARTNER_ORGANIZATIONS ||--o{ RESOURCE_OFFERS : "publishes"
+    AID_NEEDS ||--o{ ALLOCATIONS : "receives"
+    RESOURCE_OFFERS ||--o{ ALLOCATIONS : "supplies"
+    ALLOCATIONS ||--o| DISPATCH_TASKS : "dispatched via"
+    USERS ||--o{ DISPATCH_TASKS : "assigned volunteer"
+    DISPATCH_TASKS ||--o| DELIVERY_PROOFS : "verified by"
+    USERS ||--o{ NOTIFICATIONS : "receives"
+    USERS |o--o{ AUDIT_EVENTS : "actor (nullable for SYSTEM)"
+```
 
-### Notifications & Audit History (Module 11)
-- **In-App Notification Center (`/api/notifications/**`, `/notifications` UI route):**
-  - Persistent `notifications` table indexed on `(recipient_id, is_read, created_at)`, `(recipient_id, created_at)`, and `(created_at)` with `uk_notif_recipient_event_key(recipient_id, event_key)` enforcing duplicate prevention even under concurrent scheduler runs (`Propagation.REQUIRES_NEW`).
-  - Role-targeted **event-based notifications** within operational `@Transactional` boundaries across Partner (`PARTNER_REGISTERED`, `PARTNER_VERIFIED`, `PARTNER_REJECTED`, `PARTNER_RESUBMITTED`), Community Needs (`NEED_CREATED`, `NEED_VERIFIED`, `NEED_REJECTED`, `NEED_EXPIRED`, `NEED_PARTIALLY_FULFILLED`, `NEED_FULFILLED`), Resource Offers (`OFFER_PUBLISHED`, `OFFER_EXPIRED`, `OFFER_EXHAUSTED`, `OFFER_WITHDRAWN`), Allocations (`ALLOCATION_CREATED`, `ALLOCATION_CANCELLED`), Dispatch (`TASK_ASSIGNED`, `TASK_REASSIGNED`, `TASK_ACCEPTED`, `TASK_DECLINED`, `TASK_CANCELLED`), and Delivery/Verification (`RESOURCE_PICKED_UP`, `DELIVERY_REPORTED`, `DELIVERY_AWAITING_VERIFICATION`, `DELIVERY_EVIDENCE_REJECTED`, `DELIVERY_DISCREPANCY_REPORTED`, `DELIVERY_VERIFIED`).
-  - Scheduled **time-based reminders** (`NotificationScheduler` using injectable `Clock`) generating `NEED_EXPIRING`, `OFFER_EXPIRING`, `PICKUP_REMINDER`, `DELIVERY_REMINDER`, `TASK_OVERDUE` (`CRITICAL` + cooldown window, stopping alerts to previously reassigned volunteers), and `VERIFICATION_OVERDUE`.
-  - Principal-owned endpoints: `GET /api/notifications` (filterable by `read=ALL|UNREAD|READ`, `type`, `severity`, `fromDate`, `toDate` + pagination), `GET /api/notifications/summary`, `GET /api/notifications/unread-count`, `GET /api/notifications/{id}`, `PATCH /api/notifications/{id}/read`, `PATCH /api/notifications/read-all`.
-  - Frontend `NotificationContext` (30s visibility-aware polling, reset on logout/account switch), accessible `NotificationBell` dropdown (unread badge capped at `99+`, top 5 notifications, Mark All as Read, authorized role-safe deep linking), and `NotificationsPage`.
-- **Centralized Audit History (`ROLE_COORDINATOR`, `/api/coordinator/audit/**`, `/coordinator/audit` UI route):**
-  - Extended `audit_events` non-destructively with `actor_name_at_event`, `actor_role_at_event`, `source` (`USER` vs `SYSTEM`), and indexes on `action` / `source` alongside `USER_REGISTERED` registration logging and automated `SYSTEM` expiry tracking.
-  - Strictly immutable read-only endpoints (`GET /api/coordinator/audit` filtering by `actorId`, `actorRole`, `action`, `entityType`, `entityId`, `source`, `fromDate`, `toDate`, `search` with allowlisted sorting & server pagination; `GET /api/coordinator/audit/{id}`; `GET /api/coordinator/audit/export` reusing shared `CsvSupport` formula-injection protection & `REPORTS_MAX_EXPORT_ROWS` limit, recording `AUDIT_EXPORTED` without recursion).
-  - Non-coordinators receive HTTP `403` and unsupported write verbs (`PUT`/`PATCH`/`DELETE`) return `405 Method Not Allowed`.
-- **Known Limitations:** Delivery remains strictly in-app database persistence (no WebSockets, email, SMS, or push notifications); final integration & verification belongs to Module 12.
+---
 
-## MySQL Configuration & Environment Variables
+## 6. Project Folder Structure
 
-Ensure both schemas exist in MySQL:
+### Backend (`src/main/java/com/relieflink/`)
+- `ReliefLinkApplication.java` — Spring Boot entrypoint
+- `config/` — `AppConfig` (CORS, `@EnableScheduling`, `Clock` bean), `DataInitializer` (dev-only coordinator seeding)
+- `controllers/` — `AuthController`, `HealthController`, `RoleAccessController`, `CoordinatorPartnerController`, `PartnerProfileController`, `AidNeedController`, `CoordinatorOfferController`, `PartnerOfferController`, `ResourceMatchingController`, `CoordinatorAllocationController`, `PartnerAllocationController`, `CoordinatorDispatchController`, `CoordinatorVolunteerController`, `VolunteerTaskController`, `CoordinatorDeliveryController`, `VolunteerDeliveryController`, `PartnerContributionController`, `CoordinatorDashboardController`, `PartnerDashboardController`, `VolunteerDashboardController`, `ReportController`, `PartnerReportController`, `NotificationController`, `CoordinatorAuditController`
+- `dto/`, `exceptions/` (`GlobalExceptionHandler`), `models/`, `repos/`, `security/` (`SecurityConfig`, `JwtService`, `JwtAuthenticationFilter`, `CustomUserDetailsService`), `services/`
+
+### Frontend (`frontend/src/`)
+- `api/` — `axiosInstance.js`, `axiosClient.js`, and role/module API clients (`auth`, `partner`, `need`, `offer`, `matching`, `allocation`, `dispatch`, `volunteer`, `delivery`, `dashboard`, `report`, `notification`, `audit`, `health`)
+- `components/` — `Navbar`, `ConfirmModal`, status/badge helpers, `reports/`, `notifications/NotificationBell.jsx`
+- `context/` — `AuthContext.jsx`, `NotificationContext.jsx`
+- `layouts/` — `MainLayout.jsx`
+- `pages/` — `HomePage`, `NotFoundPage`, `auth/*`, `coordinator/*`, `partner/*`, `volunteer/*`, `notifications/NotificationsPage`
+- `routes/` — `AppRoutes.jsx`, `ProtectedRoute.jsx`, `RoleBasedRoute.jsx`
+
+---
+
+## 7. Core Workflows & Business Rules
+
+1. **Partner Verification:** Registration creates `PENDING`; coordinator `approve` transitions to `VERIFIED`, `reject` requires `reason` (`REJECTED`), and partner `resubmit` resets `REJECTED -> PENDING`. Verified organizations lock `name`, `type`, and `serviceArea`.
+2. **Community Needs & Resource Offers:** Supports categories `FOOD`, `WATER`, `CLOTHING`, `SHELTER`, `HYGIENE`, `MEDICAL_SUPPLIES`, `OTHER` and units `KG`, `LITRE` (fractional permitted) vs `PACKET`, `PIECE`, `KIT`, `BOX`, `UNIT` (whole integers). Scheduled jobs (`NeedExpiryServiceImpl`, `ResourceOfferExpiryServiceImpl`) automatically expire overdue records under `SYSTEM` attribution.
+3. **Quantity Accounting (Modules 6 & 8):**
+   - `activeReservedQuantity` = sum of `Allocation.allocatedQty` in `RESERVED`, `PROPOSED`, `CONFIRMED`, `DISPATCHED`, or unverified `DELIVERED`
+   - `verifiedDeliveredQuantity` = sum of `Allocation.allocatedQty` in `FULFILLED` (or `DELIVERED` with verified `DeliveryProof`)
+   - `remainingUnfulfilledQuantity = max(0, totalQuantity - verifiedDeliveredQuantity)`
+   - `remainingAllocatableQuantity = max(0, totalQuantity - activeReservedQuantity - verifiedDeliveredQuantity)`
+4. **Dispatch & Delivery Verification:** Pre-pickup modifications (`reassign`, `reschedule`, `cancel`) preserve or release reservations atomically without corrupting quantities. Physical delivery (`DELIVERED`) creates a `PENDING` `DeliveryProof`; only a valid single-use 6-digit recipient acknowledgement code or authorized coordinator confirmation transitions `DispatchTask -> CONFIRMED` and `Allocation -> FULFILLED`.
+5. **Notifications & Audit History:** Event-based notifications share caller transactions; `NotificationScheduler` handles 6 time-based triggers (`NEED_EXPIRING`, `OFFER_EXPIRING`, `PICKUP_REMINDER`, `DELIVERY_REMINDER`, `TASK_OVERDUE`, `VERIFICATION_OVERDUE`) using `REQUIRES_NEW` + unique constraint `(recipient_id, event_key)`. `AuditEvent` stores `USER` and `SYSTEM` records immutably (no edit/delete APIs; unsupported write verbs return `405`).
+
+---
+
+## 8. Security, Privacy & SDG Alignment
+
+- **Security:** Stateless HMAC-SHA256 JWT authentication, BCrypt password and ack-code hashing, role guards on backend (`SecurityConfig` + `@PreAuthorize`), ownership isolation on partner/volunteer/notification endpoints, `Cache-Control: no-store` + `X-Content-Type-Options: nosniff` on sensitive responses/exports, MIME/size/UUID-filename/path-traversal checks for uploaded evidence (`EVIDENCE_STORAGE_DIR`), and OWASP CSV formula-injection neutralization (`CsvSupport`).
+- **Privacy:** Exact residential addresses, national ID numbers, personal medical files, `passwordHash`, `acknowledgementCodeHash`, and plaintext codes are never collected or returned in normal APIs/exports/notifications/audits.
+- **SDG Alignment:** Reports map operational coordination metrics across SDGs 1, 2 (`FOOD`), 3 (`HYGIENE`/`MEDICAL_SUPPLIES`), 6 (`WATER`), 12 (offer utilization), and 17 (partner/volunteer participation) with an explicit disclaimer that these are platform coordination metrics, not official UN SDG measurements.
+
+---
+
+## 9. Environment & MySQL Setup
+
+Create both schemas in MySQL 8.0:
 
 ```sql
 CREATE DATABASE IF NOT EXISTS relieflink;
 CREATE DATABASE IF NOT EXISTS relieflink_test;
 ```
 
-If upgrading an existing Module 1 `relieflink` database (where `status` columns were originally generated as MySQL `ENUM`s and `acknowledgement_code_hash` was `NOT NULL`), widen the columns non-destructively so all Module 4–8 workflows work cleanly:
+If upgrading a schema originally created in Module 1, ensure status and proof columns support Module 4–8 values non-destructively:
 
 ```sql
 ALTER TABLE aid_needs MODIFY COLUMN status VARCHAR(30) NOT NULL;
@@ -169,31 +142,49 @@ ALTER TABLE dispatch_tasks MODIFY COLUMN status VARCHAR(30) NOT NULL;
 ALTER TABLE delivery_proofs MODIFY COLUMN acknowledgement_code_hash VARCHAR(255) NULL;
 ```
 
-Required environment variables (see [.env.example](.env.example)):
-- `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_EXPIRATION_MS`, `SPRING_PROFILES_ACTIVE`, `CORS_ALLOWED_ORIGINS`
-- `NEED_EXPIRY_CHECK_INTERVAL_MS` (default `60000`), `OFFER_EXPIRY_CHECK_INTERVAL_MS` (default `60000`)
-- `NOTIFICATION_SCHEDULER_ENABLED` (`true`), `NOTIFICATION_SCHEDULER_INTERVAL_MS` (`300000`), `NOTIFICATION_SCHEDULER_BATCH_SIZE` (`100`), `NOTIFICATION_EXPIRY_REMINDER_HOURS` (`24`), `NOTIFICATION_PICKUP_REMINDER_HOURS` (`2`), `NOTIFICATION_DELIVERY_REMINDER_HOURS` (`2`), `NOTIFICATION_VERIFICATION_REMINDER_HOURS` (`24`), `NOTIFICATION_OVERDUE_COOLDOWN_HOURS` (`24`)
-- `APP_UPLOAD_DIR` (default `uploads/delivery-proofs`), `ACK_CODE_EXPIRATION_HOURS` (`24`), `ACK_CODE_MAX_ATTEMPTS` (`5`), `ACK_CODE_REGEN_COOLDOWN_SECONDS` (`30`), `ACK_CODE_MAX_GENERATIONS` (`5`), `REPORTS_MAX_EXPORT_ROWS` (`5000`)
-- `COORDINATOR_NAME`, `COORDINATOR_EMAIL`, `COORDINATOR_PASSWORD` (`dev` profile only)
-- Frontend ([frontend/.env.example](frontend/.env.example)): `VITE_API_BASE_URL`
+Set environment variables using [.env.example](.env.example) (never commit real `.env` files or secrets):
+- **Database & Security:** `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_EXPIRATION_MS` (`86400000`), `SPRING_PROFILES_ACTIVE` (`dev`), `SERVER_PORT` (`8080`), `CORS_ALLOWED_ORIGINS` (`http://localhost:5173`)
+- **Dev Seeding (`dev` profile only):** `COORDINATOR_NAME`, `COORDINATOR_EMAIL`, `COORDINATOR_PASSWORD`
+- **Acknowledgement, Evidence & Reports:** `ACK_VALIDITY_HOURS` (`24`), `ACK_MAX_ATTEMPTS` (`5`), `ACK_GENERATION_COOLDOWN_SECONDS` (`30`), `ACK_MAX_GENERATIONS_PER_TASK` (`5`), `EVIDENCE_STORAGE_DIR` (`./uploads/delivery-evidence`), `EVIDENCE_MAX_FILE_BYTES` (`5242880`), `REPORTS_MAX_EXPORT_ROWS` (`5000`)
+- **Schedulers & Notifications:** `NEED_EXPIRY_CHECK_INTERVAL_MS` (`60000`), `OFFER_EXPIRY_CHECK_INTERVAL_MS` (`60000`), `NOTIFICATION_SCHEDULER_ENABLED` (`true`), `NOTIFICATION_SCHEDULER_INTERVAL_MS` (`300000`), `NOTIFICATION_SCHEDULER_BATCH_SIZE` (`100`), `NOTIFICATION_EXPIRY_REMINDER_HOURS` (`24`), `NOTIFICATION_PICKUP_REMINDER_HOURS` (`2`), `NOTIFICATION_DELIVERY_REMINDER_HOURS` (`2`), `NOTIFICATION_VERIFICATION_REMINDER_HOURS` (`24`), `NOTIFICATION_OVERDUE_COOLDOWN_HOURS` (`24`)
+- **Frontend ([frontend/.env.example](frontend/.env.example)):** `VITE_API_BASE_URL` (`http://localhost:8080`)
 
-## Setup, Startup & Testing Instructions
+---
+
+## 10. Spring Tools for Eclipse, Startup & Testing
+
+### Spring Tools for Eclipse Import
+1. **File -> Import -> Maven -> Existing Maven Projects**.
+2. Select `ReliefLink_Project` (detects `pom.xml`).
+3. Ensure JDK 27 and Lombok annotation processing are configured; launch `com.relieflink.ReliefLinkApplication` with `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET` in Run Configurations.
+
+### Commands (PowerShell)
 
 ```powershell
-# Run all 53 backend integration tests (across 12 test classes) against isolated relieflink_test DB
-.\mvnw.cmd clean test
+# Backend: compile, execute all 13 test suites against relieflink_test, and build executable JAR
+.\mvnw.cmd clean package
 
-# Start Spring Boot backend
+# Backend: run live server (port 8080, dev profile)
 .\mvnw.cmd spring-boot:run
 
-# Run all 48 frontend tests (across 10 Vitest suites) and production build (inside frontend/)
-npm install
+# Frontend: install dependencies, run Vitest suite, dev server (port 5173), and production build
+cd frontend
+npm ci
 npm test
 npm run dev
 npm run build
 ```
 
-## Latest Verified Results (Module 11)
-- **Backend (`.\mvnw.cmd clean test`):** `53 passed, 0 failed, 0 errors, 0 skipped` across 12 test classes (including `NotificationAndAuditIntegrationTest` covering event notifications, recipient isolation, all 6 scheduler reminder types, reassigned-volunteer exclusion, concurrent duplicate prevention, rollback safety, audit filtering/immutability, and CSV formula/row-limit security).
-- **Frontend (`npm test` + `npm run build`):** `10 test files passed, 48 tests passed` (Vitest/JSDOM); `vite build` succeeded cleanly.
-- **Live Server & MySQL Check (`relieflink` MySQL):** Verified `notifications` table + 3 indexes + `uk_notif_recipient_event_key`, `audit_events` extended non-destructively (35 preserved audit rows), `/api/health` UP, `/api/notifications/summary` (`204 ms`), `/api/notifications` (`106 ms`), `/api/coordinator/audit` (`162 ms`), and `/api/coordinator/audit/export` (`196 ms`, `7,502` bytes `text/csv`).
+---
+
+## 11. Verified Test Results & Known Limitations
+
+- **Backend (`.\mvnw.cmd clean package` against MySQL `relieflink_test`):** **55 passed, 0 failed, 0 errors, 0 skipped** across all 13 test classes, including [FinalIntegrationAndConcurrencyTest.java](src/test/java/com/relieflink/FinalIntegrationAndConcurrencyTest.java) (full 12-step demonstration E2E workflow + Concurrency Scenarios C & E) and [NotificationAndAuditIntegrationTest.java](src/test/java/com/relieflink/NotificationAndAuditIntegrationTest.java). JAR `target/relieflink-0.0.1-SNAPSHOT.jar` built cleanly.
+- **Frontend (`npm test -- --maxWorkers=2` + `npm run build`):** **11 test files passed, 50 tests passed** (Vitest/JSDOM, using mocked API modules); `vite build` succeeded cleanly (`dist/` produced in 11.63s). Note: no dedicated ESLint `lint` script is configured in `frontend/package.json`.
+- **Live Server & MySQL Integrity Check (`relieflink` database, live JAR on `:8080` + Vite on `:5173`):**
+  - Executed 15 SQL integrity queries on `relieflink`: **0 violations** (no duplicate emails, invalid roles, orphaned allocations/proofs/notifications, invalid timestamps, or inconsistent `CONFIRMED` proofs).
+  - Live HTTP probe responses: Vite HTML `200 OK` (`552` bytes), `/api/health` (`UP`, `1057 ms` cold), `/api/coordinator/dashboard` (`518 ms`), `/api/reports/overview` (`199 ms`), `/api/reports/impact` (`276 ms`), `/api/notifications/summary` (`171 ms`), `/api/notifications?page=0&size=20` (`284 ms`), `/api/coordinator/audit?page=0&size=20` (`485 ms`), `/api/coordinator/audit/export` (`200 OK`, `750 ms`, `7668` bytes CSV).
+- **Known Limitations:**
+  - Automated live Chrome browser UI execution could not run because Chrome remote debugging (`DevToolsActivePort`) was unavailable in this environment; interactive Chrome visual/UI testing should be walked manually using the checklist in [docs/ARCHITECTURE_API_AND_DEMO.md](docs/ARCHITECTURE_API_AND_DEMO.md).
+  - Notifications use in-app MySQL persistence and 30-second frontend polling (no WebSockets, email, SMS, or push notifications).
+  - No standalone external hackathon problem-statement file existed in the workspace, so requirement traceability is mapped against Modules 1–12 specifications.

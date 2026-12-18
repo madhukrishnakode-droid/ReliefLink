@@ -7,6 +7,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.relieflink.dto.AuditEventDTO;
@@ -50,7 +51,7 @@ public class NeedVerificationServiceImpl implements NeedVerificationService {
 	private NotificationRecipientService recipientService;
 
 	@Override
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public NeedDetailsDTO verifyNeed(Long id, String coordinatorEmail, NeedVerificationRequest request) {
 		User coordinator = loadCoordinator(coordinatorEmail);
 		AidNeed need = aidNeedRepo.findByIdForUpdate(id)
@@ -104,7 +105,7 @@ public class NeedVerificationServiceImpl implements NeedVerificationService {
 	}
 
 	@Override
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public NeedDetailsDTO rejectNeed(Long id, String coordinatorEmail, NeedRejectionRequest request) {
 		User coordinator = loadCoordinator(coordinatorEmail);
 		AidNeed need = aidNeedRepo.findByIdForUpdate(id)
@@ -149,7 +150,7 @@ public class NeedVerificationServiceImpl implements NeedVerificationService {
 	}
 
 	@Override
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public NeedDetailsDTO cancelNeed(Long id, String coordinatorEmail, NeedCancellationRequest request) {
 		User coordinator = loadCoordinator(coordinatorEmail);
 		AidNeed need = aidNeedRepo.findByIdForUpdate(id)

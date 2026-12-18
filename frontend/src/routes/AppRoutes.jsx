@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { NotificationProvider } from '../context/NotificationContext';
 import MainLayout from '../layouts/MainLayout';
 import HomePage from '../pages/HomePage';
+import NotFoundPage from '../pages/NotFoundPage';
 import Login from '../pages/auth/Login';
 import Register from '../pages/auth/Register';
 import Unauthorized from '../pages/auth/Unauthorized';
@@ -107,7 +108,7 @@ export default function AppRoutes() {
           <Route path="/notifications" element={<NotificationsPage />} />
         </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       </MainLayout>
     </NotificationProvider>

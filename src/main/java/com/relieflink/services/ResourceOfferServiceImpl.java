@@ -16,6 +16,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.relieflink.dto.AuditEventDTO;
@@ -203,7 +204,7 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 	}
 
 	@Override
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public ResourceOfferDetailsDTO updateOffer(String partnerEmail, Long offerId, ResourceOfferRequest request) {
 		PartnerOrganization verifiedPartner = partnerVerificationService.requireVerifiedPartner(partnerEmail);
 		ResourceOffer offer = resourceOfferRepo.findOwnedByIdForUpdate(offerId, verifiedPartner.getId())
@@ -296,7 +297,7 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 	}
 
 	@Override
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public ResourceOfferDetailsDTO withdrawOffer(
 			String partnerEmail,
 			Long offerId,

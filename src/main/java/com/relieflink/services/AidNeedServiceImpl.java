@@ -16,6 +16,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.relieflink.dto.AuditEventDTO;
@@ -191,7 +192,7 @@ public class AidNeedServiceImpl implements AidNeedService {
 	}
 
 	@Override
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public NeedDetailsDTO updateNeed(Long id, String coordinatorEmail, NeedRequest request) {
 		User coordinator = loadCoordinator(coordinatorEmail);
 		AidNeed need = aidNeedRepo.findByIdForUpdate(id)
