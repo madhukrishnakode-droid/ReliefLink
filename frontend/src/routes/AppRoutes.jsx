@@ -12,9 +12,15 @@ import CoordinatorNeedEdit from '../pages/coordinator/needs/CoordinatorNeedEdit'
 import CoordinatorNeedsList from '../pages/coordinator/needs/CoordinatorNeedsList';
 import CoordinatorOfferDetails from '../pages/coordinator/offers/CoordinatorOfferDetails';
 import CoordinatorOffersList from '../pages/coordinator/offers/CoordinatorOffersList';
+import CoordinatorAllocationDetails from '../pages/coordinator/allocations/CoordinatorAllocationDetails';
+import CoordinatorAllocationsList from '../pages/coordinator/allocations/CoordinatorAllocationsList';
+import CoordinatorMatchingNeeds from '../pages/coordinator/matching/CoordinatorMatchingNeeds';
+import CoordinatorMatchingOffers from '../pages/coordinator/matching/CoordinatorMatchingOffers';
 import RoleDashboardPlaceholder from '../pages/dashboards/RoleDashboardPlaceholder';
 import PartnerOrganizationProfile from '../pages/partner/PartnerOrganizationProfile';
 import PartnerOrganizationRegister from '../pages/partner/PartnerOrganizationRegister';
+import PartnerAllocationDetails from '../pages/partner/allocations/PartnerAllocationDetails';
+import PartnerAllocationsList from '../pages/partner/allocations/PartnerAllocationsList';
 import PartnerOfferCreate from '../pages/partner/offers/PartnerOfferCreate';
 import PartnerOfferDetails from '../pages/partner/offers/PartnerOfferDetails';
 import PartnerOfferEdit from '../pages/partner/offers/PartnerOfferEdit';
@@ -46,6 +52,10 @@ export default function AppRoutes() {
             <Route path="/coordinator/needs/:id/edit" element={<CoordinatorNeedEdit />} />
             <Route path="/coordinator/offers" element={<CoordinatorOffersList />} />
             <Route path="/coordinator/offers/:id" element={<CoordinatorOfferDetails />} />
+            <Route path="/coordinator/matching" element={<CoordinatorMatchingNeeds />} />
+            <Route path="/coordinator/matching/:needId" element={<CoordinatorMatchingOffers />} />
+            <Route path="/coordinator/allocations" element={<CoordinatorAllocationsList />} />
+            <Route path="/coordinator/allocations/:id" element={<CoordinatorAllocationDetails />} />
           </Route>
 
           <Route element={<RoleBasedRoute allowedRoles={[ROLES.PARTNER]} />}>
@@ -62,6 +72,8 @@ export default function AppRoutes() {
             <Route path="/partner/offers/create" element={<PartnerOfferCreate />} />
             <Route path="/partner/offers/:id" element={<PartnerOfferDetails />} />
             <Route path="/partner/offers/:id/edit" element={<PartnerOfferEdit />} />
+            <Route path="/partner/allocations" element={<PartnerAllocationsList />} />
+            <Route path="/partner/allocations/:id" element={<PartnerAllocationDetails />} />
           </Route>
 
           <Route element={<RoleBasedRoute allowedRoles={[ROLES.VOLUNTEER]} />}>

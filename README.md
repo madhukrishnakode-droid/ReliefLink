@@ -11,13 +11,14 @@ ReliefLink is a full-stack Disaster Resource Coordination platform that connects
 - **Module 3 – Partner Organization Management:** Completed
 - **Module 4 – Community Needs Management:** Completed
 - **Module 5 – Resource Offer Management:** Completed
-  - Verified-partner enforcement (`PartnerVerificationService.requireVerifiedPartner`) for offer publication and updates
-  - Partner resource offer CRUD, quantity accounting (`remaining = total - reserved - delivered`), commitment-safe updates, and withdrawal (`POST /api/partner/offers`, `GET /api/partner/offers`, `GET /api/partner/offers/{id}`, `PUT /api/partner/offers/{id}`, `PATCH /api/partner/offers/{id}/withdraw`)
-  - Coordinator offer discovery & history filtering (`GET /api/coordinator/offers`, `GET /api/coordinator/offers/{id}`)
-  - Scheduled offer expiry (`ResourceOfferExpiryService`) and matching eligibility gate (`ResourceOfferService.requireEligibleOffer` / `isOfferEligibleForMatching`)
-  - React pages (`/partner/offers`, `/partner/offers/create`, `/partner/offers/:id`, `/partner/offers/:id/edit`, `/coordinator/offers`, `/coordinator/offers/:id`)
+- **Module 6 – Resource Matching and Allocation:** Completed
+  - Centralized `QuantityAccountingService` (`BigDecimal`) distinguishing required/offered totals, active reservations (`RESERVED`, `PROPOSED`, `CONFIRMED`, `DISPATCHED`, or unverified `DELIVERED`), verified delivered quantities (`FULFILLED` or confirmed `DeliveryProof`), remaining allocatable/unfulfilled balances, and derived indicators (`NOT_ALLOCATED`, `PARTIALLY_ALLOCATED`, `FULLY_ALLOCATED`)
+  - Deterministic rule-based `ResourceMatchingService` (exact category & unit matching, same-area priority, full-coverage priority, earliest availability expiry, largest usable quantity; urgency priority `CRITICAL -> LOW` + earliest validity deadline)
+  - Concurrency-safe `AllocationService` using MySQL `PESSIMISTIC_WRITE` locking (`AidNeed` -> `ResourceOffer`), optional `requestId` idempotency, partial/multi-offer/multi-need allocation, `RESERVED -> CANCELLED` with reservation release, automatic `ResourceOffer.status` transitions (`PARTIALLY_ALLOCATED`, `EXHAUSTED`, restored `AVAILABLE`), and transactional audit history (`ALLOCATION_CREATED`, `ALLOCATION_CANCELLED`, `RESERVATION_RELEASED`)
+  - Coordinator & Partner APIs (`/api/coordinator/matching/**`, `/api/coordinator/allocations/**`, `/api/partner/allocations/**`)
+  - React pages (`/coordinator/matching`, `/coordinator/matching/:needId`, `/coordinator/allocations`, `/coordinator/allocations/:id`, `/partner/allocations`, `/partner/allocations/:id`) and `QuantityProgressBar` visualizations
 
-Upcoming modules (not yet implemented): Resource Matching and Allocation (Module 6), Dispatch and Volunteer Management (Module 7), Delivery and Verified Fulfilment (Module 8), Role-Based Dashboards (Module 9), Reports and Analytics (Module 10), Notifications and Audit History (Module 11), and Final Integration and Testing (Module 12).
+Upcoming modules (not yet implemented): Dispatch and Volunteer Management (Module 7), Delivery and Verified Fulfilment (Module 8), Role-Based Dashboards (Module 9), Reports and Analytics (Module 10), Notifications and Audit History (Module 11), and Final Integration and Testing (Module 12).
 
 ## Technology Stack & Versions
 
@@ -31,11 +32,11 @@ Upcoming modules (not yet implemented): Resource Matching and Allocation (Module
 - **Units:** `KG`, `LITRE` (fractional allowed); `PACKET`, `PIECE`, `KIT`, `BOX`, `UNIT` (whole integers only)
 - **Offer Statuses:** `AVAILABLE` (shows `UPCOMING` badge in UI before `availableFrom`), `EXHAUSTED`, `EXPIRED`, `WITHDRAWN`
 - **Availability Rules:** `availableFrom <= availableUntil` and `availableUntil` must be in the future; future `availableFrom` is allowed on publication, and matching excludes offers before `availableFrom` or at/after `availableUntil`.
-- **Quantity Accounting:**
-  - `reservedQuantity` = sum of `Allocation.allocatedQty` in `PROPOSED`, `CONFIRMED`, or `DISPATCHED`
-  - `deliveredQuantity` = sum of `Allocation.allocatedQty` in `DELIVERED`
-  - `remainingQuantity = max(0, totalOfferedQuantity - reservedQuantity - deliveredQuantity)` (`CANCELLED` allocations excluded; `DELIVERED` never double-counted)
-- **Dependencies Reserved for Module 6:** Creating `Allocation` records, matching verified needs to eligible offers, and transitioning offers to `EXHAUSTED` when remaining quantity reaches zero will be implemented in Module 6.
+- **Quantity Accounting (Centralized in Module 6):**
+  - `activeReservedQuantity` = sum of `Allocation.allocatedQty` in `RESERVED`, `PROPOSED`, `CONFIRMED`, `DISPATCHED`, or unverified `DELIVERED`
+  - `verifiedDeliveredQuantity` = sum of `Allocation.allocatedQty` in `FULFILLED` (or `DELIVERED` backed by confirmed `DeliveryProof` in Module 8)
+  - `remainingAllocatableQuantity = max(0, totalQuantity - activeReservedQuantity - verifiedDeliveredQuantity)`
+  - `remainingUnfulfilledQuantity = max(0, totalQuantity - verifiedDeliveredQuantity)` (`CANCELLED` allocations excluded; unverified dispatch `DELIVERED` does not count as verified delivered)
 
 ## API Endpoints
 
@@ -60,6 +61,16 @@ Upcoming modules (not yet implemented): Resource Matching and Allocation (Module
   - `GET /api/coordinator/offers` – Paginated/filtered discovery (defaults to `VERIFIED` org, `AVAILABLE`, active availability window, remaining quantity > 0; `includeInactive=true` or `status` filter exposes history)
   - `GET /api/coordinator/offers/{id}` – Read-only offer & authorized partner coordination details
 
+### Resource Matching & Allocations (Module 6)
+- Coordinator (`ROLE_COORDINATOR`):
+  - `GET /api/coordinator/matching/needs` – Prioritized eligible needs (`OPEN` / `PARTIALLY_FULFILLED`, non-expired, remaining > 0)
+  - `GET /api/coordinator/matching/needs/{needId}/offers` – Ranked compatible verified offers (same-area priority, full-coverage priority, earliest availability expiry)
+  - `POST /api/coordinator/allocations` – Reserve quantity with pessimistic locking and `requestId` idempotency (`201 Created`)
+  - `GET /api/coordinator/allocations` & `GET /api/coordinator/allocations/{id}` – Search, filter, inspect allocations and quantity snapshots
+  - `PATCH /api/coordinator/allocations/{id}/cancel` – Cancel `RESERVED` allocation, release reservation, restore eligible `OfferStatus`
+- Partner (`ROLE_PARTNER`):
+  - `GET /api/partner/allocations` & `GET /api/partner/allocations/{id}` – Read-only organization-scoped allocation visibility without exposing sensitive beneficiary creator details
+
 ## MySQL Configuration & Environment Variables
 
 Ensure both schemas exist in MySQL:
@@ -74,6 +85,7 @@ If upgrading an existing Module 1 `relieflink` database (where `status` columns 
 ```sql
 ALTER TABLE aid_needs MODIFY COLUMN status VARCHAR(30) NOT NULL;
 ALTER TABLE resource_offers MODIFY COLUMN status VARCHAR(30) NOT NULL;
+ALTER TABLE allocations MODIFY COLUMN status VARCHAR(30) NOT NULL;
 ```
 
 Required environment variables (see [.env.example](.env.example)):

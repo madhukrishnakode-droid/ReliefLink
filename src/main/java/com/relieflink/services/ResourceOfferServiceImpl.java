@@ -22,6 +22,7 @@ import com.relieflink.dto.AuditEventDTO;
 import com.relieflink.dto.OfferDTO;
 import com.relieflink.dto.OfferWithdrawalRequest;
 import com.relieflink.dto.PagedResponse;
+import com.relieflink.dto.QuantitySummaryDTO;
 import com.relieflink.dto.ResourceOfferDetailsDTO;
 import com.relieflink.dto.ResourceOfferRequest;
 import com.relieflink.exceptions.BadRequestException;
@@ -36,7 +37,6 @@ import com.relieflink.models.ResourceOffer;
 import com.relieflink.models.Role;
 import com.relieflink.models.User;
 import com.relieflink.models.VerificationStatus;
-import com.relieflink.repos.AllocationRepo;
 import com.relieflink.repos.PartnerRepo;
 import com.relieflink.repos.ResourceOfferRepo;
 import com.relieflink.repos.UserRepo;
@@ -56,11 +56,6 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 		"resourceName",
 		"quantity"
 	);
-	private static final List<AllocationStatus> ACTIVE_COMMITMENT_STATUSES = List.of(
-		AllocationStatus.PROPOSED,
-		AllocationStatus.CONFIRMED,
-		AllocationStatus.DISPATCHED
-	);
 
 	@Autowired
 	private ResourceOfferRepo resourceOfferRepo;
@@ -72,7 +67,7 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 	private UserRepo userRepo;
 
 	@Autowired
-	private AllocationRepo allocationRepo;
+	private QuantityAccountingService quantityAccountingService;
 
 	@Autowired
 	private PartnerVerificationService partnerVerificationService;
@@ -156,12 +151,15 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 
 		Page<ResourceOffer> resultPage = resourceOfferRepo.findAll(spec, pageable);
 		List<OfferDTO> content = resultPage.getContent().stream()
-			.map(offer -> OfferValidationSupport.toOfferDTO(
-				offer,
-				allocationRepo.sumReservedQuantityByOfferId(offer.getId()),
-				allocationRepo.sumDeliveredQuantityByOfferId(offer.getId()),
-				false
-			))
+			.map(offer -> {
+				QuantitySummaryDTO summary = quantityAccountingService.getOfferQuantitySummary(offer);
+				return OfferValidationSupport.toOfferDTO(
+					offer,
+					summary.getActiveReservedQuantity(),
+					summary.getVerifiedDeliveredQuantity(),
+					false
+				);
+			})
 			.toList();
 
 		return toPagedResponse(resultPage, content);
@@ -174,17 +172,22 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 		ResourceOffer offer = resourceOfferRepo.findOwnedDetailsById(offerId, org.getId())
 			.orElseThrow(() -> new ResourceNotFoundException("Resource offer not found with id: " + offerId));
 
-		BigDecimal reserved = allocationRepo.sumReservedQuantityByOfferId(offer.getId());
-		BigDecimal delivered = allocationRepo.sumDeliveredQuantityByOfferId(offer.getId());
+		QuantitySummaryDTO summary = quantityAccountingService.getOfferQuantitySummary(offer);
 		List<AuditEventDTO> history = auditService.getEntityHistory(OfferValidationSupport.ENTITY_TYPE_OFFER, offer.getId());
-		return OfferValidationSupport.toDetailsDTO(offer, reserved, delivered, history, false);
+		return OfferValidationSupport.toDetailsDTO(
+			offer,
+			summary.getActiveReservedQuantity(),
+			summary.getVerifiedDeliveredQuantity(),
+			history,
+			false
+		);
 	}
 
 	@Override
 	@Transactional
 	public ResourceOfferDetailsDTO updateOffer(String partnerEmail, Long offerId, ResourceOfferRequest request) {
 		PartnerOrganization verifiedPartner = partnerVerificationService.requireVerifiedPartner(partnerEmail);
-		ResourceOffer offer = resourceOfferRepo.findOwnedDetailsById(offerId, verifiedPartner.getId())
+		ResourceOffer offer = resourceOfferRepo.findOwnedByIdForUpdate(offerId, verifiedPartner.getId())
 			.orElseThrow(() -> new ResourceNotFoundException("Resource offer not found with id: " + offerId));
 
 		if (offer.getStatus() == OfferStatus.EXPIRED
@@ -201,8 +204,9 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 		String reqArea = request.getArea().trim();
 		String reqDesc = request.getDescription() != null ? request.getDescription().trim() : null;
 
-		BigDecimal reservedQty = allocationRepo.sumReservedQuantityByOfferId(offer.getId());
-		BigDecimal deliveredQty = allocationRepo.sumDeliveredQuantityByOfferId(offer.getId());
+		QuantitySummaryDTO summary = quantityAccountingService.getOfferQuantitySummary(offer);
+		BigDecimal reservedQty = summary.getActiveReservedQuantity();
+		BigDecimal deliveredQty = summary.getVerifiedDeliveredQuantity();
 		BigDecimal committedQty = reservedQty.add(deliveredQty);
 
 		if (committedQty.compareTo(BigDecimal.ZERO) > 0) {
@@ -279,7 +283,7 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 			Long offerId,
 			OfferWithdrawalRequest request) {
 		PartnerOrganization org = loadOwnedOrganization(partnerEmail);
-		ResourceOffer offer = resourceOfferRepo.findOwnedDetailsById(offerId, org.getId())
+		ResourceOffer offer = resourceOfferRepo.findOwnedByIdForUpdate(offerId, org.getId())
 			.orElseThrow(() -> new ResourceNotFoundException("Resource offer not found with id: " + offerId));
 
 		if (request == null || request.getReason() == null || request.getReason().isBlank()) {
@@ -295,7 +299,7 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 			);
 		}
 
-		if (allocationRepo.existsByOfferIdAndStatusIn(offer.getId(), ACTIVE_COMMITMENT_STATUSES)) {
+		if (quantityAccountingService.hasActiveOfferCommitments(offer.getId())) {
 			throw new ConflictException(
 				"Cannot withdraw an offer with active allocations or dispatch commitments."
 			);
@@ -314,10 +318,15 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 			"Resource offer '" + saved.getResourceName() + "' withdrawn by partner. Reason: " + reason
 		);
 
-		BigDecimal reservedQty = allocationRepo.sumReservedQuantityByOfferId(saved.getId());
-		BigDecimal deliveredQty = allocationRepo.sumDeliveredQuantityByOfferId(saved.getId());
+		QuantitySummaryDTO updatedSummary = quantityAccountingService.getOfferQuantitySummary(saved);
 		List<AuditEventDTO> history = auditService.getEntityHistory(OfferValidationSupport.ENTITY_TYPE_OFFER, saved.getId());
-		return OfferValidationSupport.toDetailsDTO(saved, reservedQty, deliveredQty, history, false);
+		return OfferValidationSupport.toDetailsDTO(
+			saved,
+			updatedSummary.getActiveReservedQuantity(),
+			updatedSummary.getVerifiedDeliveredQuantity(),
+			history,
+			false
+		);
 	}
 
 	@Override
@@ -360,12 +369,15 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 
 		Page<ResourceOffer> resultPage = resourceOfferRepo.findAll(spec, pageable);
 		List<OfferDTO> content = resultPage.getContent().stream()
-			.map(offer -> OfferValidationSupport.toOfferDTO(
-				offer,
-				allocationRepo.sumReservedQuantityByOfferId(offer.getId()),
-				allocationRepo.sumDeliveredQuantityByOfferId(offer.getId()),
-				true
-			))
+			.map(offer -> {
+				QuantitySummaryDTO summary = quantityAccountingService.getOfferQuantitySummary(offer);
+				return OfferValidationSupport.toOfferDTO(
+					offer,
+					summary.getActiveReservedQuantity(),
+					summary.getVerifiedDeliveredQuantity(),
+					true
+				);
+			})
 			.toList();
 
 		return toPagedResponse(resultPage, content);
@@ -377,10 +389,15 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 		ResourceOffer offer = resourceOfferRepo.findDetailsById(offerId)
 			.orElseThrow(() -> new ResourceNotFoundException("Resource offer not found with id: " + offerId));
 
-		BigDecimal reserved = allocationRepo.sumReservedQuantityByOfferId(offer.getId());
-		BigDecimal delivered = allocationRepo.sumDeliveredQuantityByOfferId(offer.getId());
+		QuantitySummaryDTO summary = quantityAccountingService.getOfferQuantitySummary(offer);
 		List<AuditEventDTO> history = auditService.getEntityHistory(OfferValidationSupport.ENTITY_TYPE_OFFER, offer.getId());
-		return OfferValidationSupport.toDetailsDTO(offer, reserved, delivered, history, true);
+		return OfferValidationSupport.toDetailsDTO(
+			offer,
+			summary.getActiveReservedQuantity(),
+			summary.getVerifiedDeliveredQuantity(),
+			history,
+			true
+		);
 	}
 
 	@Override
@@ -410,9 +427,8 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 		if (offer.getAvailableUntil() == null || !offer.getAvailableUntil().isAfter(now)) {
 			throw new ConflictException("Offer #" + offerId + " has expired and is no longer eligible.");
 		}
-		BigDecimal reserved = allocationRepo.sumReservedQuantityByOfferId(offer.getId());
-		BigDecimal delivered = allocationRepo.sumDeliveredQuantityByOfferId(offer.getId());
-		if (OfferValidationSupport.computeRemaining(offer.getQuantity(), reserved, delivered).compareTo(BigDecimal.ZERO) <= 0) {
+		QuantitySummaryDTO summary = quantityAccountingService.getOfferQuantitySummary(offer);
+		if (summary.getRemainingAllocatableQuantity().compareTo(BigDecimal.ZERO) <= 0) {
 			throw new ConflictException("Offer #" + offerId + " has no remaining quantity available for allocation.");
 		}
 		return offer;
@@ -432,10 +448,8 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 		if (offer.getAvailableUntil() == null || !offer.getAvailableUntil().isAfter(now)) {
 			return false;
 		}
-		BigDecimal reserved = allocationRepo.sumReservedQuantityByOfferId(offer.getId());
-		BigDecimal delivered = allocationRepo.sumDeliveredQuantityByOfferId(offer.getId());
-		return OfferValidationSupport.computeRemaining(offer.getQuantity(), reserved, delivered)
-			.compareTo(BigDecimal.ZERO) > 0;
+		QuantitySummaryDTO summary = quantityAccountingService.getOfferQuantitySummary(offer);
+		return summary.getRemainingAllocatableQuantity().compareTo(BigDecimal.ZERO) > 0;
 	}
 
 	private PartnerOrganization loadOwnedOrganization(String partnerEmail) {
@@ -552,7 +566,7 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 			if (!includeInactive && status == null) {
 				LocalDateTime now = LocalDateTime.now();
 				predicates.add(cb.equal(partnerJoin.get("verificationStatus"), VerificationStatus.VERIFIED));
-				predicates.add(cb.equal(root.get("status"), OfferStatus.AVAILABLE));
+				predicates.add(root.get("status").in(List.of(OfferStatus.AVAILABLE, OfferStatus.PARTIALLY_ALLOCATED)));
 				predicates.add(cb.lessThanOrEqualTo(root.get("availableFrom"), now));
 				predicates.add(cb.greaterThan(root.get("availableUntil"), now));
 

@@ -11,9 +11,12 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+
+import jakarta.persistence.LockModeType;
 
 import com.relieflink.models.AidNeed;
 import com.relieflink.models.NeedStatus;
@@ -39,4 +42,8 @@ public interface AidNeedRepo extends JpaRepository<AidNeed, Long>, JpaSpecificat
 
 	@Query("SELECT n FROM AidNeed n JOIN FETCH n.createdBy LEFT JOIN FETCH n.verifiedBy WHERE n.id = :id")
 	Optional<AidNeed> findDetailsById(@Param("id") Long id);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT n FROM AidNeed n JOIN FETCH n.createdBy LEFT JOIN FETCH n.verifiedBy WHERE n.id = :id")
+	Optional<AidNeed> findByIdForUpdate(@Param("id") Long id);
 }

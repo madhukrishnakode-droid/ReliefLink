@@ -31,7 +31,10 @@ public class NeedDetailsDTO {
 	private LocalDateTime validUntil;
 	private NeedStatus status;
 	private BigDecimal allocatedQuantity;
+	private BigDecimal verifiedDeliveredQuantity;
 	private BigDecimal remainingQuantity;
+	private BigDecimal remainingUnfulfilledQuantity;
+	private String allocationIndicator;
 	private Long creatorId;
 	private String creatorName;
 	private String creatorEmail;
@@ -43,4 +46,36 @@ public class NeedDetailsDTO {
 	private LocalDateTime createdAt;
 	private LocalDateTime updatedAt;
 	private List<AuditEventDTO> auditHistory;
+
+	public NeedDetailsDTO(
+			Long id,
+			String category,
+			BigDecimal quantity,
+			String unit,
+			UrgencyLevel urgency,
+			String area,
+			String householdSizeBand,
+			String description,
+			LocalDateTime validUntil,
+			NeedStatus status,
+			BigDecimal allocatedQuantity,
+			BigDecimal remainingQuantity,
+			Long creatorId,
+			String creatorName,
+			String creatorEmail,
+			Long verifiedById,
+			String verifiedByName,
+			String verifiedByEmail,
+			LocalDateTime verifiedAt,
+			String verificationRemarks,
+			LocalDateTime createdAt,
+			LocalDateTime updatedAt,
+			List<AuditEventDTO> auditHistory) {
+		this(
+			id, category, quantity, unit, urgency, area, householdSizeBand, description, validUntil, status,
+			allocatedQuantity, BigDecimal.ZERO, remainingQuantity, quantity, "NOT_ALLOCATED",
+			creatorId, creatorName, creatorEmail, verifiedById, verifiedByName, verifiedByEmail,
+			verifiedAt, verificationRemarks, createdAt, updatedAt, auditHistory
+		);
+	}
 }

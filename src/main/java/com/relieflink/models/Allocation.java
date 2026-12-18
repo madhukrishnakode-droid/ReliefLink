@@ -22,8 +22,11 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -38,10 +41,14 @@ import lombok.ToString;
 @Entity
 @Table(
 	name = "allocations",
+	uniqueConstraints = {
+		@UniqueConstraint(name = "uk_allocations_request_id", columnNames = "request_id")
+	},
 	indexes = {
 		@Index(name = "idx_allocations_need", columnList = "need_id"),
 		@Index(name = "idx_allocations_offer", columnList = "offer_id"),
 		@Index(name = "idx_allocations_created_by", columnList = "created_by_id"),
+		@Index(name = "idx_allocations_cancelled_by", columnList = "cancelled_by_id"),
 		@Index(name = "idx_allocations_status", columnList = "status")
 	}
 )
@@ -89,7 +96,29 @@ public class Allocation {
 	@NotNull
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 30)
-	private AllocationStatus status = AllocationStatus.PROPOSED;
+	private AllocationStatus status = AllocationStatus.RESERVED;
+
+	@Size(max = 100)
+	@Column(name = "request_id", length = 100)
+	private String requestId;
+
+	@ToString.Exclude
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(
+		name = "cancelled_by_id",
+		foreignKey = @ForeignKey(name = "fk_allocation_cancelled_by")
+	)
+	private User cancelledBy;
+
+	@Column(name = "cancelled_at")
+	private LocalDateTime cancelledAt;
+
+	@Size(max = 1000)
+	@Column(name = "cancellation_reason", length = 1000)
+	private String cancellationReason;
+
+	@Version
+	private Long version;
 
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)

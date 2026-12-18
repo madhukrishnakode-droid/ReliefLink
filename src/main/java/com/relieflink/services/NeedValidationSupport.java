@@ -140,10 +140,32 @@ final class NeedValidationSupport {
 			AidNeed need,
 			BigDecimal allocatedQty,
 			List<AuditEventDTO> history) {
-		BigDecimal safeAllocated = allocatedQty != null ? allocatedQty : BigDecimal.ZERO;
-		BigDecimal remaining = need.getQuantity().subtract(safeAllocated);
-		if (remaining.compareTo(BigDecimal.ZERO) < 0) {
-			remaining = BigDecimal.ZERO;
+		return toNeedDetailsDTO(need, allocatedQty, BigDecimal.ZERO, history);
+	}
+
+	static NeedDetailsDTO toNeedDetailsDTO(
+			AidNeed need,
+			BigDecimal activeReservedQty,
+			BigDecimal verifiedDeliveredQty,
+			List<AuditEventDTO> history) {
+		BigDecimal safeReserved = activeReservedQty != null ? activeReservedQty : BigDecimal.ZERO;
+		BigDecimal safeDelivered = verifiedDeliveredQty != null ? verifiedDeliveredQty : BigDecimal.ZERO;
+		BigDecimal committed = safeReserved.add(safeDelivered);
+		BigDecimal remainingAllocatable = need.getQuantity().subtract(committed);
+		if (remainingAllocatable.compareTo(BigDecimal.ZERO) < 0) {
+			remainingAllocatable = BigDecimal.ZERO;
+		}
+		BigDecimal remainingUnfulfilled = need.getQuantity().subtract(safeDelivered);
+		if (remainingUnfulfilled.compareTo(BigDecimal.ZERO) < 0) {
+			remainingUnfulfilled = BigDecimal.ZERO;
+		}
+		String indicator;
+		if (committed.compareTo(BigDecimal.ZERO) <= 0) {
+			indicator = "NOT_ALLOCATED";
+		} else if (committed.compareTo(need.getQuantity()) < 0) {
+			indicator = "PARTIALLY_ALLOCATED";
+		} else {
+			indicator = "FULLY_ALLOCATED";
 		}
 		User creator = need.getCreatedBy();
 		User verifier = need.getVerifiedBy();
@@ -159,8 +181,11 @@ final class NeedValidationSupport {
 			need.getDescription(),
 			need.getValidUntil(),
 			need.getStatus(),
-			safeAllocated,
-			remaining,
+			safeReserved,
+			safeDelivered,
+			remainingAllocatable,
+			remainingUnfulfilled,
+			indicator,
 			creator != null ? creator.getId() : null,
 			creator != null ? creator.getName() : null,
 			creator != null ? creator.getEmail() : null,

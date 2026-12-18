@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { cancelNeed, getNeedById, rejectNeed, verifyNeed } from '../../../api/needApi';
 import ConfirmModal from '../../../components/ConfirmModal';
 import { NeedStatusBadge, UrgencyBadge } from '../../../components/NeedBadges';
+import QuantityProgressBar from '../../../components/QuantityProgressBar';
 import { NEED_STATUSES } from '../../../utils/constants';
 
 const APPROACHING_EXPIRY_HOURS = 24;
@@ -159,6 +160,12 @@ export default function CoordinatorNeedDetails() {
                 Edit Need
               </Link>
             )}
+            {(need.status === NEED_STATUSES.OPEN || need.status === NEED_STATUSES.PARTIALLY_FULFILLED) &&
+              Number(need.remainingQuantity ?? need.quantity) > 0 && (
+                <Link to={`/coordinator/matching/${need.id}`} className="btn btn-primary btn-sm">
+                  Find Matching Offers
+                </Link>
+              )}
             {isPending && (
               <>
                 <button
@@ -230,6 +237,17 @@ export default function CoordinatorNeedDetails() {
             </div>
 
             <div className="row g-3">
+              <div className="col-12">
+                <QuantityProgressBar
+                  label="Quantity Allocation Breakdown"
+                  total={need.quantity}
+                  reserved={need.allocatedQuantity ?? 0}
+                  delivered={need.verifiedDeliveredQuantity ?? 0}
+                  remaining={need.remainingQuantity}
+                  unit={need.unit}
+                  indicator={need.allocationIndicator}
+                />
+              </div>
               <div className="col-md-4">
                 <div className="text-muted small">Required Quantity</div>
                 <div className="fw-medium">

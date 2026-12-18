@@ -11,12 +11,16 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.relieflink.models.OfferStatus;
 import com.relieflink.models.ResourceOffer;
+import com.relieflink.models.VerificationStatus;
+
+import jakarta.persistence.LockModeType;
 
 @Repository
 public interface ResourceOfferRepo extends JpaRepository<ResourceOffer, Long>, JpaSpecificationExecutor<ResourceOffer> {
@@ -44,4 +48,25 @@ public interface ResourceOfferRepo extends JpaRepository<ResourceOffer, Long>, J
 
 	@Query("SELECT o FROM ResourceOffer o JOIN FETCH o.partner p WHERE o.id = :id AND p.id = :partnerId")
 	Optional<ResourceOffer> findOwnedDetailsById(@Param("id") Long id, @Param("partnerId") Long partnerId);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT o FROM ResourceOffer o JOIN FETCH o.partner p JOIN FETCH p.user WHERE o.id = :id")
+	Optional<ResourceOffer> findByIdForUpdate(@Param("id") Long id);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT o FROM ResourceOffer o JOIN FETCH o.partner p WHERE o.id = :id AND p.id = :partnerId")
+	Optional<ResourceOffer> findOwnedByIdForUpdate(@Param("id") Long id, @Param("partnerId") Long partnerId);
+
+	@Query("SELECT o FROM ResourceOffer o JOIN FETCH o.partner p JOIN FETCH p.user "
+		+ "WHERE o.category = :category AND o.unit = :unit "
+		+ "AND p.verificationStatus = :verificationStatus "
+		+ "AND o.status IN :statuses "
+		+ "AND o.availableFrom <= :now AND o.availableUntil > :now")
+	List<ResourceOffer> findCompatibleEligibleOffers(
+		@Param("category") String category,
+		@Param("unit") String unit,
+		@Param("verificationStatus") VerificationStatus verificationStatus,
+		@Param("statuses") Collection<OfferStatus> statuses,
+		@Param("now") LocalDateTime now
+	);
 }

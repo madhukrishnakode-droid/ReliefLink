@@ -34,6 +34,9 @@ export default function Navbar() {
                   <Link className="btn btn-outline-info btn-sm" to="/partner/offers">
                     My Resource Offers
                   </Link>
+                  <Link className="btn btn-outline-info btn-sm" to="/partner/allocations">
+                    My Allocations
+                  </Link>
                 </>
               )}
               {role === ROLES.COORDINATOR && (
@@ -46,6 +49,12 @@ export default function Navbar() {
                   </Link>
                   <Link className="btn btn-outline-info btn-sm" to="/coordinator/offers">
                     Resource Offers
+                  </Link>
+                  <Link className="btn btn-outline-info btn-sm" to="/coordinator/matching">
+                    Resource Matching
+                  </Link>
+                  <Link className="btn btn-outline-info btn-sm" to="/coordinator/allocations">
+                    Allocations
                   </Link>
                 </>
               )}

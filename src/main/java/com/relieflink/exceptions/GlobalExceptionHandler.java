@@ -4,9 +4,12 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
+
+import jakarta.persistence.PessimisticLockException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -114,7 +117,8 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler({
 		ConflictException.class,
 		DataIntegrityViolationException.class,
-		OptimisticLockingFailureException.class
+		ConcurrencyFailureException.class,
+		PessimisticLockException.class
 	})
 	public ResponseEntity<ApiErrorResponse> handleConflict(
 			Exception ex,
@@ -122,8 +126,10 @@ public class GlobalExceptionHandler {
 		String message;
 		if (ex instanceof ConflictException) {
 			message = ex.getMessage();
-		} else if (ex instanceof OptimisticLockingFailureException) {
-			message = "The resource was modified concurrently. Please retry.";
+		} else if (ex instanceof OptimisticLockingFailureException
+				|| ex instanceof ConcurrencyFailureException
+				|| ex instanceof PessimisticLockException) {
+			message = "The resource was modified concurrently. Please refresh and retry.";
 		} else {
 			message = "Operation conflicts with existing data or database constraints.";
 		}

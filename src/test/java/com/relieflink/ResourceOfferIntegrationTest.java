@@ -255,7 +255,7 @@ class ResourceOfferIntegrationTest {
 
 		ResourceOffer offerEntity = resourceOfferRepo.findById(offerId).orElseThrow();
 		saveAllocation(need, offerEntity, "4.00", AllocationStatus.PROPOSED);
-		saveAllocation(need, offerEntity, "3.00", AllocationStatus.DELIVERED);
+		saveAllocation(need, offerEntity, "3.00", AllocationStatus.FULFILLED);
 		saveAllocation(need, offerEntity, "5.00", AllocationStatus.CANCELLED);
 
 		// Verify remaining = 15 - 4 - 3 = 8 (cancelled excluded, delivered not double-counted)

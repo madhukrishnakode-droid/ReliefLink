@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getCoordinatorOfferById } from '../../../api/offerApi';
 import OfferStatusBadge from '../../../components/OfferStatusBadge';
+import QuantityProgressBar from '../../../components/QuantityProgressBar';
 import StatusBadge from '../../../components/StatusBadge';
 
 function formatDateTime(value) {
@@ -95,6 +96,16 @@ export default function CoordinatorOfferDetails() {
                 <div>
                   {offer.partnerContactPerson} ({offer.partnerContactNumber})
                 </div>
+              </div>
+              <div className="col-12">
+                <QuantityProgressBar
+                  label="Offer Quantity Breakdown"
+                  total={offer.quantity}
+                  reserved={offer.reservedQuantity ?? 0}
+                  delivered={offer.deliveredQuantity ?? 0}
+                  remaining={offer.remainingQuantity}
+                  unit={offer.unit}
+                />
               </div>
               <div className="col-md-4">
                 <div className="text-muted small">Offered Quantity</div>

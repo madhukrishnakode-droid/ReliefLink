@@ -38,6 +38,9 @@ export default function RoleDashboardPlaceholder({ expectedRole }) {
                   <Link className="btn btn-outline-primary" to="/partner/offers">
                     My Resource Offers
                   </Link>
+                  <Link className="btn btn-outline-primary" to="/partner/allocations">
+                    My Allocations
+                  </Link>
                 </>
               )}
               {activeRole === ROLES.COORDINATOR && (
@@ -50,6 +53,12 @@ export default function RoleDashboardPlaceholder({ expectedRole }) {
                   </Link>
                   <Link className="btn btn-outline-primary" to="/coordinator/offers">
                     Resource Offers
+                  </Link>
+                  <Link className="btn btn-outline-success" to="/coordinator/matching">
+                    Resource Matching
+                  </Link>
+                  <Link className="btn btn-outline-primary" to="/coordinator/allocations">
+                    Allocations
                   </Link>
                 </>
               )}

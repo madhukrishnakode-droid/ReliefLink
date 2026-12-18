@@ -23,6 +23,7 @@ import com.relieflink.dto.NeedDTO;
 import com.relieflink.dto.NeedDetailsDTO;
 import com.relieflink.dto.NeedRequest;
 import com.relieflink.dto.PagedResponse;
+import com.relieflink.dto.QuantitySummaryDTO;
 import com.relieflink.exceptions.BadRequestException;
 import com.relieflink.exceptions.ConflictException;
 import com.relieflink.exceptions.ResourceNotFoundException;
@@ -33,7 +34,6 @@ import com.relieflink.models.Role;
 import com.relieflink.models.UrgencyLevel;
 import com.relieflink.models.User;
 import com.relieflink.repos.AidNeedRepo;
-import com.relieflink.repos.AllocationRepo;
 import com.relieflink.repos.UserRepo;
 
 import jakarta.persistence.criteria.Expression;
@@ -49,7 +49,7 @@ public class AidNeedServiceImpl implements AidNeedService {
 	private AidNeedRepo aidNeedRepo;
 
 	@Autowired
-	private AllocationRepo allocationRepo;
+	private QuantityAccountingService quantityAccountingService;
 
 	@Autowired
 	private UserRepo userRepo;
@@ -91,7 +91,7 @@ public class AidNeedServiceImpl implements AidNeedService {
 		);
 
 		List<AuditEventDTO> history = auditService.getEntityHistory(NeedValidationSupport.ENTITY_TYPE_NEED, saved.getId());
-		return NeedValidationSupport.toNeedDetailsDTO(saved, BigDecimal.ZERO, history);
+		return NeedValidationSupport.toNeedDetailsDTO(saved, BigDecimal.ZERO, BigDecimal.ZERO, history);
 	}
 
 	@Override
@@ -158,16 +158,21 @@ public class AidNeedServiceImpl implements AidNeedService {
 	public NeedDetailsDTO getNeedById(Long id) {
 		AidNeed need = aidNeedRepo.findDetailsById(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Community need not found with id: " + id));
-		BigDecimal allocated = allocationRepo.sumActiveAllocatedQuantityByNeedId(need.getId());
+		QuantitySummaryDTO summary = quantityAccountingService.getNeedQuantitySummary(need);
 		List<AuditEventDTO> history = auditService.getEntityHistory(NeedValidationSupport.ENTITY_TYPE_NEED, need.getId());
-		return NeedValidationSupport.toNeedDetailsDTO(need, allocated, history);
+		return NeedValidationSupport.toNeedDetailsDTO(
+			need,
+			summary.getActiveReservedQuantity(),
+			summary.getVerifiedDeliveredQuantity(),
+			history
+		);
 	}
 
 	@Override
 	@Transactional
 	public NeedDetailsDTO updateNeed(Long id, String coordinatorEmail, NeedRequest request) {
 		User coordinator = loadCoordinator(coordinatorEmail);
-		AidNeed need = aidNeedRepo.findDetailsById(id)
+		AidNeed need = aidNeedRepo.findByIdForUpdate(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Community need not found with id: " + id));
 
 		NeedStatus currentStatus = need.getStatus();
@@ -228,9 +233,14 @@ public class AidNeedServiceImpl implements AidNeedService {
 			"Updated community need #" + saved.getId() + " while in status " + saved.getStatus().name() + "."
 		);
 
-		BigDecimal allocated = allocationRepo.sumActiveAllocatedQuantityByNeedId(saved.getId());
+		QuantitySummaryDTO summary = quantityAccountingService.getNeedQuantitySummary(saved);
 		List<AuditEventDTO> history = auditService.getEntityHistory(NeedValidationSupport.ENTITY_TYPE_NEED, saved.getId());
-		return NeedValidationSupport.toNeedDetailsDTO(saved, allocated, history);
+		return NeedValidationSupport.toNeedDetailsDTO(
+			saved,
+			summary.getActiveReservedQuantity(),
+			summary.getVerifiedDeliveredQuantity(),
+			history
+		);
 	}
 
 	private boolean hasMaterialChange(

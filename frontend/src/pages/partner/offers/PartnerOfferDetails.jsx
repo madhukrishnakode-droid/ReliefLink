@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { getMyOfferById, withdrawOffer } from '../../../api/offerApi';
 import ConfirmModal from '../../../components/ConfirmModal';
 import OfferStatusBadge from '../../../components/OfferStatusBadge';
+import QuantityProgressBar from '../../../components/QuantityProgressBar';
 import { OFFER_STATUSES } from '../../../utils/constants';
 
 const APPROACHING_EXPIRY_HOURS = 24;
@@ -167,6 +168,16 @@ export default function PartnerOfferDetails() {
             </div>
 
             <div className="row g-3">
+              <div className="col-12">
+                <QuantityProgressBar
+                  label="Offer Quantity Breakdown"
+                  total={offer.quantity}
+                  reserved={offer.reservedQuantity ?? 0}
+                  delivered={offer.deliveredQuantity ?? 0}
+                  remaining={offer.remainingQuantity}
+                  unit={offer.unit}
+                />
+              </div>
               <div className="col-md-4">
                 <div className="text-muted small">Offered Quantity</div>
                 <div className="fw-medium">
