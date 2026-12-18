@@ -33,3 +33,45 @@ export const VERIFICATION_STATUSES = {
   VERIFIED: 'VERIFIED',
   REJECTED: 'REJECTED'
 };
+
+export const RESOURCE_CATEGORIES = [
+  'FOOD',
+  'WATER',
+  'CLOTHING',
+  'SHELTER',
+  'HYGIENE',
+  'MEDICAL_SUPPLIES',
+  'OTHER'
+];
+
+export const MEASUREMENT_UNITS = [
+  'KG',
+  'LITRE',
+  'PACKET',
+  'PIECE',
+  'KIT',
+  'BOX',
+  'UNIT'
+];
+
+export const FRACTIONAL_UNITS = ['KG', 'LITRE'];
+
+export const URGENCY_LEVELS = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+
+export const HOUSEHOLD_SIZE_BANDS = [
+  { value: '1-2', label: '1–2' },
+  { value: '3-5', label: '3–5' },
+  { value: '6-10', label: '6–10' },
+  { value: '11+', label: '11+' },
+  { value: 'NOT_SPECIFIED', label: 'Not Specified' }
+];
+
+export const NEED_STATUSES = {
+  PENDING: 'PENDING',
+  OPEN: 'OPEN',
+  REJECTED: 'REJECTED',
+  PARTIALLY_FULFILLED: 'PARTIALLY_FULFILLED',
+  FULFILLED: 'FULFILLED',
+  EXPIRED: 'EXPIRED',
+  CANCELLED: 'CANCELLED'
+};

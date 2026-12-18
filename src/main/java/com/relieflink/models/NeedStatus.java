@@ -1,10 +1,13 @@
 package com.relieflink.models;
 
 public enum NeedStatus {
+	PENDING,
 	OPEN,
+	REJECTED,
 	PARTIALLY_ALLOCATED,
 	ALLOCATED,
+	PARTIALLY_FULFILLED,
 	FULFILLED,
-	CANCELLED,
-	EXPIRED
+	EXPIRED,
+	CANCELLED
 }

@@ -1,0 +1,177 @@
+package com.relieflink.services;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import com.relieflink.dto.AuditEventDTO;
+import com.relieflink.dto.NeedDTO;
+import com.relieflink.dto.NeedDetailsDTO;
+import com.relieflink.dto.NeedRequest;
+import com.relieflink.exceptions.BadRequestException;
+import com.relieflink.models.AidNeed;
+import com.relieflink.models.MeasurementUnit;
+import com.relieflink.models.ResourceCategory;
+import com.relieflink.models.User;
+
+final class NeedValidationSupport {
+
+	static final String ENTITY_TYPE_NEED = "AidNeed";
+
+	private static final Set<String> ALLOWED_HOUSEHOLD_BANDS = Set.of(
+		"1-2",
+		"3-5",
+		"6-10",
+		"11+",
+		"NOT_SPECIFIED"
+	);
+
+	private NeedValidationSupport() {
+	}
+
+	static String normalizeEmail(String email) {
+		if (email == null || email.isBlank()) {
+			throw new BadRequestException("Authenticated user email is required.");
+		}
+		return email.trim().toLowerCase(Locale.ROOT);
+	}
+
+	static String validateCategory(String rawCategory) {
+		if (rawCategory == null || rawCategory.isBlank()) {
+			throw new BadRequestException("Resource category is required.");
+		}
+		try {
+			return ResourceCategory.valueOf(rawCategory.trim().toUpperCase(Locale.ROOT)).name();
+		} catch (IllegalArgumentException ex) {
+			String allowed = Arrays.stream(ResourceCategory.values())
+				.map(Enum::name)
+				.collect(Collectors.joining(", "));
+			throw new BadRequestException("Invalid resource category. Allowed values: " + allowed + ".");
+		}
+	}
+
+	static MeasurementUnit validateUnit(String rawUnit) {
+		if (rawUnit == null || rawUnit.isBlank()) {
+			throw new BadRequestException("Measurement unit is required.");
+		}
+		try {
+			return MeasurementUnit.valueOf(rawUnit.trim().toUpperCase(Locale.ROOT));
+		} catch (IllegalArgumentException ex) {
+			String allowed = Arrays.stream(MeasurementUnit.values())
+				.map(Enum::name)
+				.collect(Collectors.joining(", "));
+			throw new BadRequestException("Invalid measurement unit. Allowed values: " + allowed + ".");
+		}
+	}
+
+	static BigDecimal validateQuantity(BigDecimal quantity, MeasurementUnit unit) {
+		if (quantity == null || quantity.compareTo(BigDecimal.ZERO) <= 0) {
+			throw new BadRequestException("Quantity must be greater than zero.");
+		}
+		if (!unit.allowsFractional() && quantity.stripTrailingZeros().scale() > 0) {
+			throw new BadRequestException(
+				"Fractional quantities are not allowed for measurement unit " + unit.name() + "."
+			);
+		}
+		return quantity;
+	}
+
+	static String validateHouseholdSizeBand(String rawBand) {
+		if (rawBand == null || rawBand.isBlank()) {
+			return "NOT_SPECIFIED";
+		}
+		String normalized = rawBand.trim()
+			.replace('\u2013', '-')
+			.replace('\u2014', '-')
+			.toUpperCase(Locale.ROOT);
+		if (!ALLOWED_HOUSEHOLD_BANDS.contains(normalized)) {
+			throw new BadRequestException(
+				"Invalid household size band. Allowed values: 1-2, 3-5, 6-10, 11+, NOT_SPECIFIED."
+			);
+		}
+		return normalized;
+	}
+
+	static void validateFutureDeadline(LocalDateTime validUntil) {
+		if (validUntil == null || !validUntil.isAfter(LocalDateTime.now())) {
+			throw new BadRequestException("Validity deadline must be in the future.");
+		}
+	}
+
+	static void validateCreateOrFullUpdate(NeedRequest request) {
+		if (request == null) {
+			throw new BadRequestException("Need request payload is required.");
+		}
+		validateCategory(request.getCategory());
+		MeasurementUnit unit = validateUnit(request.getUnit());
+		validateQuantity(request.getQuantity(), unit);
+		if (request.getUrgency() == null) {
+			throw new BadRequestException("Urgency level is required.");
+		}
+		if (request.getArea() == null || request.getArea().isBlank()) {
+			throw new BadRequestException("Approximate area is required.");
+		}
+		validateHouseholdSizeBand(request.getHouseholdSizeBand());
+		validateFutureDeadline(request.getValidUntil());
+	}
+
+	static NeedDTO toNeedDTO(AidNeed need) {
+		return new NeedDTO(
+			need.getId(),
+			need.getCategory(),
+			need.getQuantity(),
+			need.getUnit(),
+			need.getUrgency(),
+			need.getArea(),
+			need.getHouseholdSizeBand(),
+			need.getDescription(),
+			need.getValidUntil(),
+			need.getStatus(),
+			need.getCreatedAt(),
+			need.getUpdatedAt()
+		);
+	}
+
+	static NeedDetailsDTO toNeedDetailsDTO(
+			AidNeed need,
+			BigDecimal allocatedQty,
+			List<AuditEventDTO> history) {
+		BigDecimal safeAllocated = allocatedQty != null ? allocatedQty : BigDecimal.ZERO;
+		BigDecimal remaining = need.getQuantity().subtract(safeAllocated);
+		if (remaining.compareTo(BigDecimal.ZERO) < 0) {
+			remaining = BigDecimal.ZERO;
+		}
+		User creator = need.getCreatedBy();
+		User verifier = need.getVerifiedBy();
+
+		return new NeedDetailsDTO(
+			need.getId(),
+			need.getCategory(),
+			need.getQuantity(),
+			need.getUnit(),
+			need.getUrgency(),
+			need.getArea(),
+			need.getHouseholdSizeBand(),
+			need.getDescription(),
+			need.getValidUntil(),
+			need.getStatus(),
+			safeAllocated,
+			remaining,
+			creator != null ? creator.getId() : null,
+			creator != null ? creator.getName() : null,
+			creator != null ? creator.getEmail() : null,
+			verifier != null ? verifier.getId() : null,
+			verifier != null ? verifier.getName() : null,
+			verifier != null ? verifier.getEmail() : null,
+			need.getVerifiedAt(),
+			need.getVerificationRemarks(),
+			need.getCreatedAt(),
+			need.getUpdatedAt(),
+			history
+		);
+	}
+}

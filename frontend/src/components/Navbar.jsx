@@ -32,9 +32,14 @@ export default function Navbar() {
                 </Link>
               )}
               {role === ROLES.COORDINATOR && (
-                <Link className="btn btn-outline-info btn-sm" to="/coordinator/partners">
-                  Partner Organizations
-                </Link>
+                <>
+                  <Link className="btn btn-outline-info btn-sm" to="/coordinator/partners">
+                    Partner Organizations
+                  </Link>
+                  <Link className="btn btn-outline-info btn-sm" to="/coordinator/needs">
+                    Community Needs
+                  </Link>
+                </>
               )}
               <button type="button" className="btn btn-danger btn-sm" onClick={handleLogout}>
                 Logout

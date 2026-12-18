@@ -28,8 +28,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.relieflink.models.Role;
 import com.relieflink.models.User;
+import com.relieflink.repos.AidNeedRepo;
+import com.relieflink.repos.AllocationRepo;
 import com.relieflink.repos.AuditEventRepo;
 import com.relieflink.repos.PartnerRepo;
+import com.relieflink.repos.ResourceOfferRepo;
 import com.relieflink.repos.UserRepo;
 import com.relieflink.security.JwtService;
 
@@ -55,6 +58,15 @@ class AuthControllerIntegrationTest {
 	private AuditEventRepo auditEventRepo;
 
 	@Autowired
+	private AllocationRepo allocationRepo;
+
+	@Autowired
+	private AidNeedRepo aidNeedRepo;
+
+	@Autowired
+	private ResourceOfferRepo resourceOfferRepo;
+
+	@Autowired
 	private PasswordEncoder passwordEncoder;
 
 	@Autowired
@@ -67,6 +79,9 @@ class AuthControllerIntegrationTest {
 
 	@BeforeEach
 	void cleanTestUsers() {
+		allocationRepo.deleteAll();
+		aidNeedRepo.deleteAll();
+		resourceOfferRepo.deleteAll();
 		auditEventRepo.deleteAll();
 		partnerRepo.deleteAll();
 		userRepo.deleteAll();

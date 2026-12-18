@@ -2,7 +2,7 @@
 
 ReliefLink is a full-stack Disaster Resource Coordination platform that connects partner organizations, field coordinators, and volunteers to coordinate verified community needs, resource offers, allocations, and field deliveries.
 
-> **Disclaimer:** ReliefLink is intended for non-emergency humanitarian resource coordination and is not a replacement for official emergency services.
+> **Disclaimer:** ReliefLink is intended for non-emergency humanitarian resource coordination and is not a replacement for official emergency services. Immediate threats to life or safety must be directed to official emergency services.
 
 ## Current Implementation Status
 
@@ -11,9 +11,11 @@ ReliefLink is a full-stack Disaster Resource Coordination platform that connects
 - **Module 2 – Authentication and Authorization:** Completed
   - User registration (`POST /api/auth/register` for `PARTNER` and `VOLUNTEER`), login (`POST /api/auth/login`), current user profile (`GET /api/auth/me`), JWT authentication, BCrypt password hashing, dev coordinator provisioning (`DataInitializer`), and React `AuthContext` + protected routes.
 - **Module 3 – Partner Organization Management:** Completed
-  - Partner organization registration (`POST /api/partners`), profile view/update (`GET /api/partners/me`, `PUT /api/partners/me`), rejected application resubmission (`POST /api/partners/me/resubmit`), coordinator search/filter/sort/paginated listing (`GET /api/coordinator/partners`), organization details & audit history (`GET /api/coordinator/partners/{id}`), coordinator approval/rejection (`PATCH /api/coordinator/partners/{id}/approve` and `/reject`), reusable verification gate (`PartnerVerificationService.requireVerifiedPartner`), and React pages (`/partner/organization`, `/partner/organization/register`, `/coordinator/partners`, `/coordinator/partners/:id`).
+  - Partner organization registration, profile updates, rejected resubmission, coordinator search/filter/sort/pagination, approval/rejection with audit history, `PartnerVerificationService.requireVerifiedPartner`, and React pages.
+- **Module 4 – Community Needs Management:** Completed
+  - Coordinator need registration (`POST /api/coordinator/needs`, defaulting to `PENDING`), search/filtering/urgency priority sorting/pagination (`GET /api/coordinator/needs`), detail view (`GET /api/coordinator/needs/{id}`), status-aware updates (`PUT /api/coordinator/needs/{id}`), verification/rejection/cancellation (`PATCH .../verify`, `.../reject`, `.../cancel`), scheduled expiry (`NeedExpiryService`), matching eligibility gate (`NeedVerificationService.requireEligibleNeed` / `isEligibleForMatching`), and React pages (`/coordinator/needs`, `/coordinator/needs/create`, `/coordinator/needs/:id`, `/coordinator/needs/:id/edit`).
 
-Upcoming modules (not yet implemented): Community Needs Management (Module 4), Resource Offer Management (Module 5), Resource Matching & Allocation (Module 6), Dispatch & Volunteer Management (Module 7), Delivery & Verified Fulfilment (Module 8), Role-Based Dashboards (Module 9), Reports & Analytics (Module 10), Notifications & Audit History (Module 11), and Final Integration & Testing (Module 12).
+Upcoming modules (not yet implemented): Resource Offer Management (Module 5), Resource Matching & Allocation (Module 6), Dispatch & Volunteer Management (Module 7), Delivery & Verified Fulfilment (Module 8), Role-Based Dashboards (Module 9), Reports & Analytics (Module 10), Notifications & Audit History (Module 11), and Final Integration & Testing (Module 12).
 
 ## Technology Stack & Versions
 
@@ -38,59 +40,56 @@ Upcoming modules (not yet implemented): Community Needs Management (Module 4), R
 
 ## User Roles & Permissions
 
-1. `COORDINATOR` – Field Coordinator
-   - Provisioned securely (never via public registration).
-   - Views, searches, filters, approves, and rejects partner organizations with audit history.
-2. `PARTNER` – Partner Organization
-   - Registers one organization per account (`PENDING` by default), views/updates permitted profile fields, and corrects/resubmits rejected applications.
-   - Cannot self-verify or publish resource offers until `VERIFIED`.
-3. `VOLUNTEER` – Field Volunteer
-   - Denied access to all partner organization registration, management, and verification APIs/pages.
+1. `COORDINATOR` – Field Coordinator (provisioned securely; manages partner verification and community needs)
+2. `PARTNER` – Partner Organization (registers/manages own organization profile; cannot manage community needs)
+3. `VOLUNTEER` – Field Volunteer (cannot access partner or community needs management APIs/pages)
 
-## Partner Organization Management Workflow & Rules
+## Community Needs Management Rules
 
-### Organization Types
-`NGO`, `Community Organization`, `Government Organization`, `Educational Institution`, `Healthcare Organization`, `Private Organization`, `Other`.
+### Resource Categories
+`FOOD`, `WATER`, `CLOTHING`, `SHELTER`, `HYGIENE`, `MEDICAL_SUPPLIES`, `OTHER`
 
-### Verification Statuses & Transitions
-- `PENDING` – Default on registration and after resubmission.
-- `VERIFIED` – Approved by a coordinator (eligible to publish resource offers in Module 5).
-- `REJECTED` – Rejected by a coordinator with a required reason (`verificationRemarks`).
+### Measurement Units
+- Fractional quantities allowed: `KG`, `LITRE`
+- Whole-integer quantities only: `PACKET`, `PIECE`, `KIT`, `BOX`, `UNIT`
 
-Allowed transitions:
-- New registration → `PENDING`
-- `PENDING` → `VERIFIED` (coordinator approval)
-- `PENDING` → `REJECTED` (coordinator rejection with reason)
-- `REJECTED` → `PENDING` (partner resubmission)
+### Urgency Levels & Household Size Bands
+- **Urgency Levels:** `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` (sorted by priority order, not alphabetically)
+- **Household Size Bands:** `1-2`, `3-5`, `6-10`, `11+`, `NOT_SPECIFIED` (no beneficiary personal identities or exact addresses collected)
 
-### Profile Update Rules
-- `PENDING` and `REJECTED`: partners may edit `name`, `type`, `contactPerson`, `contactNumber`, and `serviceArea` (preserving current status until explicit resubmission).
-- `VERIFIED`: partners may update `contactPerson` and `contactNumber` only; identity fields (`name`, `type`, `serviceArea`) are locked (`409 Conflict` if changed).
+### Need Lifecycle Statuses & Transitions
+- `PENDING` – Newly created; awaits explicit coordinator verification.
+- `OPEN` – Verified by coordinator; eligible for future resource matching while `validUntil` is in the future and remaining quantity > 0.
+- `REJECTED` – Rejected by coordinator with required reason (`PENDING → REJECTED`).
+- `PARTIALLY_FULFILLED` / `FULFILLED` – Reserved for verified delivery updates in Module 8.
+- `CANCELLED` – Cancelled with reason (`PENDING → CANCELLED`, or `OPEN → CANCELLED` only when no active allocations/dispatches exist).
+- `EXPIRED` – Automated transition (`NeedExpiryService`) for `PENDING`, `OPEN`, or `PARTIALLY_FULFILLED` needs once `validUntil` has passed; records a system-actor `NEED_EXPIRED` audit event (`actor = null`) idempotently and never expires `FULFILLED`, `REJECTED`, or `CANCELLED` needs.
 
 ## API Endpoints
 
 ### Authentication & Health
 - `GET /api/health` – Public availability check
-- `POST /api/auth/register` – Public `PARTNER` / `VOLUNTEER` registration (`201 Created`, `403` for `COORDINATOR`, `409` for duplicate email)
-- `POST /api/auth/login` – Public login returning JWT `AuthResponse` (`200 OK`, `401` on invalid credentials)
+- `POST /api/auth/register` – Public `PARTNER` / `VOLUNTEER` registration (`201 Created`)
+- `POST /api/auth/login` – Public login returning JWT `AuthResponse` (`200 OK`)
 - `GET /api/auth/me` – Authenticated user profile (`200 OK`)
 
-### Partner Organization (Role: `PARTNER`)
-- `POST /api/partners` – Register partner organization (`201 Created`, `409` if already registered)
-- `GET /api/partners/me` – Get authenticated partner's organization (`200 OK`, `404` if not yet registered)
-- `PUT /api/partners/me` – Update permitted organization profile fields (`200 OK`, `409` if modifying locked `VERIFIED` identity fields)
-- `POST /api/partners/me/resubmit` – Resubmit `REJECTED` organization to `PENDING` (`200 OK`, `409` if not `REJECTED`)
+### Partner Organization (`ROLE_PARTNER` & `ROLE_COORDINATOR`)
+- `POST /api/partners`, `GET /api/partners/me`, `PUT /api/partners/me`, `POST /api/partners/me/resubmit`
+- `GET /api/coordinator/partners`, `GET /api/coordinator/partners/{id}`, `PATCH /api/coordinator/partners/{id}/approve`, `PATCH /api/coordinator/partners/{id}/reject`
 
-### Coordinator Verification (Role: `COORDINATOR`)
-- `GET /api/coordinator/partners` – Paginated/filtered list (`search`, `type`, `area`, `status`, `page`, `size`, `sort`)
-- `GET /api/coordinator/partners/{id}` – Organization details, responsible coordinator, and audit history (`200 OK`, `404` if missing)
-- `PATCH /api/coordinator/partners/{id}/approve` – Approve `PENDING` organization with optional `remarks` (`200 OK`, `409` on invalid state or concurrent modification)
-- `PATCH /api/coordinator/partners/{id}/reject` – Reject `PENDING` organization with required `reason` (`200 OK`, `400` if blank reason, `409` on invalid state or concurrent modification)
+### Community Needs (`ROLE_COORDINATOR`)
+- `POST /api/coordinator/needs` – Create community need (`201 Created`, status `PENDING`, requires future `validUntil`)
+- `GET /api/coordinator/needs` – Search/filter/sort/paginate (`search`, `category`, `urgency`, `status`, `area`, `from`, `to`, `page`, `size`, `sort`)
+- `GET /api/coordinator/needs/{id}` – Detailed need view including allocation totals and audit history (`200 OK`, `404` if missing)
+- `PUT /api/coordinator/needs/{id}` – Update need (`PENDING`: full edit; `OPEN`: urgency, householdSizeBand, description only; `PARTIALLY_FULFILLED`: householdSizeBand, description only; terminal statuses locked with `409 Conflict`)
+- `PATCH /api/coordinator/needs/{id}/verify` – Verify `PENDING` need to `OPEN` with optional `remarks` (`200 OK`, `409` if expired or non-`PENDING`)
+- `PATCH /api/coordinator/needs/{id}/reject` – Reject `PENDING` need with required `reason` (`200 OK`, `400` if blank, `409` if non-`PENDING`)
+- `PATCH /api/coordinator/needs/{id}/cancel` – Cancel eligible `PENDING` or `OPEN` need with required `reason` (`200 OK`, `409` if active allocations exist or status ineligible)
 
 ### Frontend Routes
 - Public: `/`, `/login`, `/register`, `/unauthorized`
 - Partner: `/partner/dashboard`, `/partner/organization`, `/partner/organization/register`
-- Coordinator: `/coordinator/dashboard`, `/coordinator/partners`, `/coordinator/partners/:id`
+- Coordinator: `/coordinator/dashboard`, `/coordinator/partners`, `/coordinator/partners/:id`, `/coordinator/needs`, `/coordinator/needs/create`, `/coordinator/needs/:id`, `/coordinator/needs/:id/edit`
 - Volunteer: `/volunteer/dashboard`
 
 ## MySQL Configuration & Environment Variables
@@ -100,6 +99,12 @@ Ensure both schemas exist in MySQL:
 ```sql
 CREATE DATABASE IF NOT EXISTS relieflink;
 CREATE DATABASE IF NOT EXISTS relieflink_test;
+```
+
+If upgrading an existing `relieflink` database created in Module 1 (where `aid_needs.status` was originally generated as a MySQL `ENUM`), run the non-destructive migration once so all Module 4 lifecycle statuses (`PENDING`, `REJECTED`, `PARTIALLY_FULFILLED`, etc.) are accepted:
+
+```sql
+ALTER TABLE aid_needs MODIFY COLUMN status VARCHAR(30) NOT NULL;
 ```
 
 Use [.env.example](.env.example) as a reference (never commit real secrets):
@@ -113,32 +118,22 @@ Use [.env.example](.env.example) as a reference (never commit real secrets):
 | `JWT_EXPIRATION_MS` | Token lifetime in milliseconds (default `86400000`) |
 | `SPRING_PROFILES_ACTIVE` | Active Spring profile (`dev` enables Hibernate `ddl-auto=update` and dev coordinator seeding) |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated allowed frontend origins (default `http://localhost:5173`) |
-| `COORDINATOR_NAME` | Dev-only coordinator display name (`dev` profile) |
-| `COORDINATOR_EMAIL` | Dev-only coordinator email (`dev` profile) |
-| `COORDINATOR_PASSWORD` | Dev-only coordinator password (`dev` profile, 8–72 bytes) |
+| `NEED_EXPIRY_CHECK_INTERVAL_MS` | Scheduled need expiry interval in ms (default `60000`) |
+| `COORDINATOR_NAME` / `COORDINATOR_EMAIL` / `COORDINATOR_PASSWORD` | Dev-only coordinator provisioning (`dev` profile) |
 
 Frontend ([frontend/.env.example](frontend/.env.example)):
 - `VITE_API_BASE_URL` – Backend API base URL (default `http://localhost:8080`)
 
 ## Setup, Startup & Testing Instructions
 
-### Backend
-
-From `ReliefLink_Project`:
-
 ```powershell
-# Run backend tests (Auth, DataInitializer, Partner Organization & Health) against isolated relieflink_test DB
+# Backend tests (Auth, DataInitializer, Partner Organization, Community Needs & Health)
 .\mvnw.cmd clean test
 
-# Start the Spring Boot backend
+# Start Spring Boot backend
 .\mvnw.cmd spring-boot:run
-```
 
-### Frontend
-
-From `ReliefLink_Project/frontend`:
-
-```powershell
+# Frontend tests and production build (inside frontend/)
 npm install
 npm test
 npm run dev

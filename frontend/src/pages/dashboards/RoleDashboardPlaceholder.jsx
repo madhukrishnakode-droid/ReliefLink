@@ -36,9 +36,14 @@ export default function RoleDashboardPlaceholder({ expectedRole }) {
                 </Link>
               )}
               {activeRole === ROLES.COORDINATOR && (
-                <Link className="btn btn-primary" to="/coordinator/partners">
-                  Partner Organizations
-                </Link>
+                <>
+                  <Link className="btn btn-primary" to="/coordinator/partners">
+                    Partner Organizations
+                  </Link>
+                  <Link className="btn btn-outline-primary" to="/coordinator/needs">
+                    Community Needs
+                  </Link>
+                </>
               )}
               <button type="button" className="btn btn-outline-danger" onClick={handleLogout}>
                 Logout

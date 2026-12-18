@@ -6,6 +6,10 @@ import Register from '../pages/auth/Register';
 import Unauthorized from '../pages/auth/Unauthorized';
 import CoordinatorPartnerReview from '../pages/coordinator/CoordinatorPartnerReview';
 import CoordinatorPartnersList from '../pages/coordinator/CoordinatorPartnersList';
+import CoordinatorNeedCreate from '../pages/coordinator/needs/CoordinatorNeedCreate';
+import CoordinatorNeedDetails from '../pages/coordinator/needs/CoordinatorNeedDetails';
+import CoordinatorNeedEdit from '../pages/coordinator/needs/CoordinatorNeedEdit';
+import CoordinatorNeedsList from '../pages/coordinator/needs/CoordinatorNeedsList';
 import RoleDashboardPlaceholder from '../pages/dashboards/RoleDashboardPlaceholder';
 import PartnerOrganizationProfile from '../pages/partner/PartnerOrganizationProfile';
 import PartnerOrganizationRegister from '../pages/partner/PartnerOrganizationRegister';
@@ -30,6 +34,10 @@ export default function AppRoutes() {
             />
             <Route path="/coordinator/partners" element={<CoordinatorPartnersList />} />
             <Route path="/coordinator/partners/:id" element={<CoordinatorPartnerReview />} />
+            <Route path="/coordinator/needs" element={<CoordinatorNeedsList />} />
+            <Route path="/coordinator/needs/create" element={<CoordinatorNeedCreate />} />
+            <Route path="/coordinator/needs/:id" element={<CoordinatorNeedDetails />} />
+            <Route path="/coordinator/needs/:id/edit" element={<CoordinatorNeedEdit />} />
           </Route>
 
           <Route element={<RoleBasedRoute allowedRoles={[ROLES.PARTNER]} />}>

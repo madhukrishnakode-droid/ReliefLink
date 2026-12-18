@@ -13,8 +13,11 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.relieflink.config.DataInitializer;
 import com.relieflink.models.Role;
 import com.relieflink.models.User;
+import com.relieflink.repos.AidNeedRepo;
+import com.relieflink.repos.AllocationRepo;
 import com.relieflink.repos.AuditEventRepo;
 import com.relieflink.repos.PartnerRepo;
+import com.relieflink.repos.ResourceOfferRepo;
 import com.relieflink.repos.UserRepo;
 
 @SpringBootTest
@@ -31,12 +34,24 @@ class DataInitializerTest {
 	private AuditEventRepo auditEventRepo;
 
 	@Autowired
+	private AllocationRepo allocationRepo;
+
+	@Autowired
+	private AidNeedRepo aidNeedRepo;
+
+	@Autowired
+	private ResourceOfferRepo resourceOfferRepo;
+
+	@Autowired
 	private PasswordEncoder passwordEncoder;
 
 	private DataInitializer initializer;
 
 	@BeforeEach
 	void setUp() {
+		allocationRepo.deleteAll();
+		aidNeedRepo.deleteAll();
+		resourceOfferRepo.deleteAll();
 		auditEventRepo.deleteAll();
 		partnerRepo.deleteAll();
 		userRepo.deleteAll();

@@ -1,11 +1,42 @@
 package com.relieflink.repos;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.relieflink.models.AidNeed;
+import com.relieflink.models.NeedStatus;
+import com.relieflink.models.UrgencyLevel;
 
 @Repository
-public interface AidNeedRepo extends JpaRepository<AidNeed, Long> {
+public interface AidNeedRepo extends JpaRepository<AidNeed, Long>, JpaSpecificationExecutor<AidNeed> {
 
+	List<AidNeed> findByCreatedById(Long createdById);
+
+	List<AidNeed> findByStatus(NeedStatus status);
+
+	List<AidNeed> findByCategory(String category);
+
+	List<AidNeed> findByUrgency(UrgencyLevel urgency);
+
+	List<AidNeed> findByAreaContainingIgnoreCase(String area);
+
+	List<AidNeed> findByStatusInAndValidUntilBefore(Collection<NeedStatus> statuses, LocalDateTime cutoff);
+
+	@EntityGraph(attributePaths = { "createdBy", "verifiedBy" })
+	Page<AidNeed> findAll(Specification<AidNeed> spec, Pageable pageable);
+
+	@Query("SELECT n FROM AidNeed n JOIN FETCH n.createdBy LEFT JOIN FETCH n.verifiedBy WHERE n.id = :id")
+	Optional<AidNeed> findDetailsById(@Param("id") Long id);
 }

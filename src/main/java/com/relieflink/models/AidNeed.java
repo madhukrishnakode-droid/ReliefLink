@@ -24,6 +24,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -45,7 +46,9 @@ import lombok.ToString;
 	indexes = {
 		@Index(name = "idx_aid_needs_created_by", columnList = "created_by_id"),
 		@Index(name = "idx_aid_needs_status", columnList = "status"),
-		@Index(name = "idx_aid_needs_category_area", columnList = "category, area")
+		@Index(name = "idx_aid_needs_category_area", columnList = "category, area"),
+		@Index(name = "idx_aid_needs_urgency", columnList = "urgency"),
+		@Index(name = "idx_aid_needs_valid_until", columnList = "valid_until")
 	}
 )
 public class AidNeed {
@@ -96,13 +99,32 @@ public class AidNeed {
 	@Column(columnDefinition = "TEXT")
 	private String description;
 
-	@Column(name = "valid_until")
+	@NotNull
+	@Column(name = "valid_until", nullable = false)
 	private LocalDateTime validUntil;
 
 	@NotNull
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 30)
-	private NeedStatus status = NeedStatus.OPEN;
+	private NeedStatus status = NeedStatus.PENDING;
+
+	@ToString.Exclude
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(
+		name = "verified_by_id",
+		foreignKey = @ForeignKey(name = "fk_aid_need_verified_by")
+	)
+	private User verifiedBy;
+
+	@Column(name = "verified_at")
+	private LocalDateTime verifiedAt;
+
+	@Size(max = 1000)
+	@Column(name = "verification_remarks", length = 1000)
+	private String verificationRemarks;
+
+	@Version
+	private Long version;
 
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
