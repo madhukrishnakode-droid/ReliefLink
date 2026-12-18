@@ -20,10 +20,12 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -46,7 +48,9 @@ import lombok.ToString;
 	},
 	indexes = {
 		@Index(name = "idx_partner_verification_status", columnList = "verification_status"),
-		@Index(name = "idx_partner_service_area", columnList = "service_area")
+		@Index(name = "idx_partner_service_area", columnList = "service_area"),
+		@Index(name = "idx_partner_name", columnList = "name"),
+		@Index(name = "idx_partner_type", columnList = "type")
 	}
 )
 public class PartnerOrganization {
@@ -94,6 +98,24 @@ public class PartnerOrganization {
 	@Enumerated(EnumType.STRING)
 	@Column(name = "verification_status", nullable = false, length = 20)
 	private VerificationStatus verificationStatus = VerificationStatus.PENDING;
+
+	@Size(max = 1000)
+	@Column(name = "verification_remarks", length = 1000)
+	private String verificationRemarks;
+
+	@ToString.Exclude
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(
+		name = "verified_by_id",
+		foreignKey = @ForeignKey(name = "fk_partner_verified_by")
+	)
+	private User verifiedBy;
+
+	@Column(name = "verified_at")
+	private LocalDateTime verifiedAt;
+
+	@Version
+	private Long version;
 
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)

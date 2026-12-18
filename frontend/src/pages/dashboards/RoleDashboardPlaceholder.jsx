@@ -1,9 +1,11 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { ROLES } from '../../utils/constants';
 
 export default function RoleDashboardPlaceholder({ expectedRole }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const activeRole = user?.role || expectedRole;
 
   const handleLogout = () => {
     logout();
@@ -17,19 +19,31 @@ export default function RoleDashboardPlaceholder({ expectedRole }) {
           <div className="card-body p-4">
             <h1 className="h4 mb-2">Welcome to ReliefLink</h1>
             <p className="text-muted mb-3">
-              Temporary landing view for Module 2 authentication verification.
+              Temporary role landing view. Full dashboards will be implemented in Module 9.
             </p>
             <div className="mb-4">
               <div>
                 <strong>User:</strong> {user?.name}
               </div>
               <div>
-                <strong>Role:</strong> {user?.role || expectedRole}
+                <strong>Role:</strong> {activeRole}
               </div>
             </div>
-            <button type="button" className="btn btn-outline-danger" onClick={handleLogout}>
-              Logout
-            </button>
+            <div className="d-flex flex-wrap gap-2">
+              {activeRole === ROLES.PARTNER && (
+                <Link className="btn btn-primary" to="/partner/organization">
+                  My Organization
+                </Link>
+              )}
+              {activeRole === ROLES.COORDINATOR && (
+                <Link className="btn btn-primary" to="/coordinator/partners">
+                  Partner Organizations
+                </Link>
+              )}
+              <button type="button" className="btn btn-outline-danger" onClick={handleLogout}>
+                Logout
+              </button>
+            </div>
           </div>
         </div>
       </div>

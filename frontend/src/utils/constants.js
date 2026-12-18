@@ -17,3 +17,19 @@ export const ROLE_DASHBOARD_PATHS = {
 export function getDashboardPathForRole(role) {
   return ROLE_DASHBOARD_PATHS[role] || '/';
 }
+
+export const ORGANIZATION_TYPES = [
+  'NGO',
+  'Community Organization',
+  'Government Organization',
+  'Educational Institution',
+  'Healthcare Organization',
+  'Private Organization',
+  'Other'
+];
+
+export const VERIFICATION_STATUSES = {
+  PENDING: 'PENDING',
+  VERIFIED: 'VERIFIED',
+  REJECTED: 'REJECTED'
+};

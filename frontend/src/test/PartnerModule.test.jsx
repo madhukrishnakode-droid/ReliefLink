@@ -1,0 +1,294 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as authApi from '../api/authApi';
+import * as partnerApi from '../api/partnerApi';
+import { AuthProvider } from '../context/AuthContext';
+import AppRoutes from '../routes/AppRoutes';
+import { TOKEN_STORAGE_KEY } from '../utils/constants';
+
+vi.mock('../api/authApi');
+vi.mock('../api/partnerApi');
+
+function renderApp(initialEntries) {
+  return render(
+    <MemoryRouter initialEntries={initialEntries}>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </MemoryRouter>
+  );
+}
+
+describe('ReliefLink Partner Organization Management Frontend', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  it('shows registration prompt when partner has no organization (404)', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'partner-jwt');
+    authApi.getCurrentUser.mockResolvedValue({
+      id: 1,
+      name: 'Partner Rep',
+      email: 'partner@relieflink.org',
+      role: 'PARTNER'
+    });
+    partnerApi.getMyOrganization.mockRejectedValue({ response: { status: 404 } });
+
+    renderApp(['/partner/organization']);
+
+    expect(await screen.findByText(/organization registration required/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /register organization/i })).toHaveAttribute(
+      'href',
+      '/partner/organization/register'
+    );
+  });
+
+  it('validates and registers partner organization then displays PENDING profile', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'partner-jwt');
+    authApi.getCurrentUser.mockResolvedValue({
+      id: 1,
+      name: 'Partner Rep',
+      email: 'partner@relieflink.org',
+      role: 'PARTNER'
+    });
+    const createdOrg = {
+      id: 11,
+      name: 'Hope Relief NGO',
+      type: 'NGO',
+      contactPerson: 'Asha Rao',
+      contactNumber: '+91 9876543210',
+      serviceArea: 'Coastal Zone',
+      verificationStatus: 'PENDING',
+      createdAt: '2026-12-18T09:30:00'
+    };
+    partnerApi.registerOrganization.mockResolvedValue(createdOrg);
+    partnerApi.getMyOrganization.mockResolvedValue(createdOrg);
+
+    renderApp(['/partner/organization/register']);
+
+    expect(await screen.findByText(/register partner organization/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /register organization/i }));
+    expect(await screen.findByText(/organization name is required/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/organization name/i), {
+      target: { value: 'Hope Relief NGO' }
+    });
+    fireEvent.change(screen.getByLabelText(/contact person/i), {
+      target: { value: 'Asha Rao' }
+    });
+    fireEvent.change(screen.getByLabelText(/contact number/i), {
+      target: { value: '+91 9876543210' }
+    });
+    fireEvent.change(screen.getByLabelText(/service area/i), {
+      target: { value: 'Coastal Zone' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /register organization/i }));
+
+    await waitFor(() => {
+      expect(partnerApi.registerOrganization).toHaveBeenCalledWith({
+        name: 'Hope Relief NGO',
+        type: 'NGO',
+        contactPerson: 'Asha Rao',
+        contactNumber: '+91 9876543210',
+        serviceArea: 'Coastal Zone'
+      });
+    });
+
+    expect(await screen.findByText(/awaiting coordinator review/i)).toBeInTheDocument();
+    expect(screen.getByTestId('verification-status-badge')).toHaveTextContent('PENDING');
+  });
+
+  it('displays REJECTED organization reason, allows edit, and resubmits to PENDING', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'partner-jwt');
+    authApi.getCurrentUser.mockResolvedValue({
+      id: 1,
+      name: 'Partner Rep',
+      email: 'partner@relieflink.org',
+      role: 'PARTNER'
+    });
+    partnerApi.getMyOrganization.mockResolvedValue({
+      id: 12,
+      name: 'Metro Aid',
+      type: 'Healthcare Organization',
+      contactPerson: 'Dr. Nair',
+      contactNumber: '9876543210',
+      serviceArea: 'Ward 9',
+      verificationStatus: 'REJECTED',
+      verificationRemarks: 'Specify exact ward boundaries'
+    });
+    partnerApi.updateMyOrganization.mockResolvedValue({
+      id: 12,
+      name: 'Metro Aid',
+      type: 'Healthcare Organization',
+      contactPerson: 'Dr. Nair',
+      contactNumber: '9876543210',
+      serviceArea: 'Ward 9 East',
+      verificationStatus: 'REJECTED',
+      verificationRemarks: 'Specify exact ward boundaries'
+    });
+    partnerApi.resubmitOrganization.mockResolvedValue({
+      id: 12,
+      name: 'Metro Aid',
+      type: 'Healthcare Organization',
+      contactPerson: 'Dr. Nair',
+      contactNumber: '9876543210',
+      serviceArea: 'Ward 9 East',
+      verificationStatus: 'PENDING',
+      verificationRemarks: null
+    });
+
+    renderApp(['/partner/organization']);
+
+    expect(await screen.findByText(/specify exact ward boundaries/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /edit organization/i }));
+    fireEvent.change(screen.getByLabelText(/service area/i), {
+      target: { value: 'Ward 9 East' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+    expect(await screen.findByText(/ward 9 east/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /resubmit for verification/i }));
+
+    expect(await screen.findByText(/status has returned to pending/i)).toBeInTheDocument();
+    expect(screen.getByTestId('verification-status-badge')).toHaveTextContent('PENDING');
+  });
+
+  it('displays VERIFIED organization with locked identity fields when editing contact details', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'partner-jwt');
+    authApi.getCurrentUser.mockResolvedValue({
+      id: 1,
+      name: 'Partner Rep',
+      email: 'partner@relieflink.org',
+      role: 'PARTNER'
+    });
+    partnerApi.getMyOrganization.mockResolvedValue({
+      id: 15,
+      name: 'Verified Relief',
+      type: 'NGO',
+      contactPerson: 'Maya',
+      contactNumber: '9876543210',
+      serviceArea: 'Central District',
+      verificationStatus: 'VERIFIED',
+      verifiedAt: '2026-12-18T09:35:00'
+    });
+
+    renderApp(['/partner/organization']);
+
+    expect(await screen.findByText(/eligible to publish resource offers/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /edit contact details/i }));
+
+    expect(screen.getByLabelText(/organization name/i)).toBeDisabled();
+    expect(screen.getByLabelText(/organization type/i)).toBeDisabled();
+    expect(screen.getByLabelText(/service area/i)).toBeDisabled();
+    expect(screen.getByLabelText(/contact person/i)).not.toBeDisabled();
+  });
+
+  it('allows coordinator to list, approve, and reject partner organizations', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'coord-jwt');
+    authApi.getCurrentUser.mockResolvedValue({
+      id: 99,
+      name: 'Coordinator',
+      email: 'coord@relieflink.org',
+      role: 'COORDINATOR'
+    });
+
+    const pendingOrg = {
+      id: 21,
+      name: 'Sunrise Aid',
+      type: 'NGO',
+      contactPerson: 'Kiran',
+      contactNumber: '9876543210',
+      serviceArea: 'North Zone',
+      verificationStatus: 'PENDING',
+      createdAt: '2026-12-18T09:20:00'
+    };
+
+    partnerApi.getOrganizations.mockResolvedValue({
+      content: [pendingOrg],
+      page: 0,
+      size: 10,
+      totalElements: 1,
+      totalPages: 1,
+      first: true,
+      last: true
+    });
+    partnerApi.approveOrganization.mockResolvedValue({
+      ...pendingOrg,
+      verificationStatus: 'VERIFIED'
+    });
+
+    renderApp(['/coordinator/partners']);
+
+    expect(await screen.findByText('Sunrise Aid')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^approve$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /confirm approve/i }));
+
+    await waitFor(() => {
+      expect(partnerApi.approveOrganization).toHaveBeenCalledWith(21, '');
+    });
+    expect(await screen.findByText(/has been approved/i)).toBeInTheDocument();
+  });
+
+  it('allows coordinator review page rejection with required reason', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'coord-jwt');
+    authApi.getCurrentUser.mockResolvedValue({
+      id: 99,
+      name: 'Coordinator',
+      email: 'coord@relieflink.org',
+      role: 'COORDINATOR'
+    });
+
+    const pendingDetails = {
+      id: 30,
+      name: 'Harbor Care',
+      type: 'Community Organization',
+      contactPerson: 'Neha',
+      contactNumber: '9876543210',
+      serviceArea: 'Harbor Ward',
+      ownerName: 'Neha',
+      ownerEmail: 'neha@relieflink.org',
+      verificationStatus: 'PENDING',
+      createdAt: '2026-12-18T09:20:00',
+      updatedAt: '2026-12-18T09:20:00',
+      verificationHistory: []
+    };
+    partnerApi.getOrganizationById.mockResolvedValue(pendingDetails);
+    partnerApi.rejectOrganization.mockResolvedValue({
+      ...pendingDetails,
+      verificationStatus: 'REJECTED',
+      verificationRemarks: 'Invalid phone line'
+    });
+
+    renderApp(['/coordinator/partners/30']);
+
+    expect(await screen.findByText('Harbor Care')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /reject organization/i }));
+    expect(await screen.findByText(/rejection reason is required/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/rejection reason/i), {
+      target: { value: 'Invalid phone line' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /reject organization/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /confirm reject/i }));
+
+    await waitFor(() => {
+      expect(partnerApi.rejectOrganization).toHaveBeenCalledWith('30', 'Invalid phone line');
+    });
+    expect(await screen.findByText(/organization rejected with reason recorded/i)).toBeInTheDocument();
+  });
+
+  it('enforces role-based route protection for volunteer and partner routes', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'vol-jwt');
+    authApi.getCurrentUser.mockResolvedValue({
+      id: 5,
+      name: 'Volunteer User',
+      email: 'vol@relieflink.org',
+      role: 'VOLUNTEER'
+    });
+
+    renderApp(['/partner/organization']);
+    expect(await screen.findByText(/access denied \(403\)/i)).toBeInTheDocument();
+  });
+});

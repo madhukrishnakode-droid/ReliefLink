@@ -4,7 +4,11 @@ import HomePage from '../pages/HomePage';
 import Login from '../pages/auth/Login';
 import Register from '../pages/auth/Register';
 import Unauthorized from '../pages/auth/Unauthorized';
+import CoordinatorPartnerReview from '../pages/coordinator/CoordinatorPartnerReview';
+import CoordinatorPartnersList from '../pages/coordinator/CoordinatorPartnersList';
 import RoleDashboardPlaceholder from '../pages/dashboards/RoleDashboardPlaceholder';
+import PartnerOrganizationProfile from '../pages/partner/PartnerOrganizationProfile';
+import PartnerOrganizationRegister from '../pages/partner/PartnerOrganizationRegister';
 import { ROLES } from '../utils/constants';
 import ProtectedRoute from './ProtectedRoute';
 import RoleBasedRoute from './RoleBasedRoute';
@@ -24,12 +28,19 @@ export default function AppRoutes() {
               path="/coordinator/dashboard"
               element={<RoleDashboardPlaceholder expectedRole={ROLES.COORDINATOR} />}
             />
+            <Route path="/coordinator/partners" element={<CoordinatorPartnersList />} />
+            <Route path="/coordinator/partners/:id" element={<CoordinatorPartnerReview />} />
           </Route>
 
           <Route element={<RoleBasedRoute allowedRoles={[ROLES.PARTNER]} />}>
             <Route
               path="/partner/dashboard"
               element={<RoleDashboardPlaceholder expectedRole={ROLES.PARTNER} />}
+            />
+            <Route path="/partner/organization" element={<PartnerOrganizationProfile />} />
+            <Route
+              path="/partner/organization/register"
+              element={<PartnerOrganizationRegister />}
             />
           </Route>
 

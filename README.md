@@ -9,14 +9,11 @@ ReliefLink is a full-stack Disaster Resource Coordination platform that connects
 - **Module 1 – Project Foundation:** Completed
   - Spring Boot layered package structure (`com.relieflink`), 8 core JPA entities, 8 repositories, MySQL environment configuration, `GlobalExceptionHandler`, `GET /api/health`, and React + Vite foundation.
 - **Module 2 – Authentication and Authorization:** Completed
-  - User registration (`POST /api/auth/register` for `PARTNER` and `VOLUNTEER`, rejecting public `COORDINATOR` registration)
-  - User login (`POST /api/auth/login` returning signed JWT + user info)
-  - Authenticated user profile (`GET /api/auth/me`)
-  - Role-based endpoint & `@PreAuthorize` authorization (`ROLE_COORDINATOR`, `ROLE_PARTNER`, `ROLE_VOLUNTEER`)
-  - Development-only coordinator provisioning (`DataInitializer` active on `dev` profile)
-  - React `AuthContext`, centralized Axios instance (`axiosInstance.js`), `ProtectedRoute`, `RoleBasedRoute`, `/login`, `/register`, `/unauthorized`, and minimal role landing views
+  - User registration (`POST /api/auth/register` for `PARTNER` and `VOLUNTEER`), login (`POST /api/auth/login`), current user profile (`GET /api/auth/me`), JWT authentication, BCrypt password hashing, dev coordinator provisioning (`DataInitializer`), and React `AuthContext` + protected routes.
+- **Module 3 – Partner Organization Management:** Completed
+  - Partner organization registration (`POST /api/partners`), profile view/update (`GET /api/partners/me`, `PUT /api/partners/me`), rejected application resubmission (`POST /api/partners/me/resubmit`), coordinator search/filter/sort/paginated listing (`GET /api/coordinator/partners`), organization details & audit history (`GET /api/coordinator/partners/{id}`), coordinator approval/rejection (`PATCH /api/coordinator/partners/{id}/approve` and `/reject`), reusable verification gate (`PartnerVerificationService.requireVerifiedPartner`), and React pages (`/partner/organization`, `/partner/organization/register`, `/coordinator/partners`, `/coordinator/partners/:id`).
 
-Upcoming modules (not yet implemented): Partner Organization Management (Module 3), Community Needs Management (Module 4), Resource Offer Management (Module 5), Resource Matching & Allocation (Module 6), Dispatch & Volunteer Management (Module 7), Delivery & Verified Fulfilment (Module 8), Role-Based Dashboards (Module 9), Reports & Analytics (Module 10), Notifications & Audit History (Module 11), and Final Integration & Testing (Module 12).
+Upcoming modules (not yet implemented): Community Needs Management (Module 4), Resource Offer Management (Module 5), Resource Matching & Allocation (Module 6), Dispatch & Volunteer Management (Module 7), Delivery & Verified Fulfilment (Module 8), Role-Based Dashboards (Module 9), Reports & Analytics (Module 10), Notifications & Audit History (Module 11), and Final Integration & Testing (Module 12).
 
 ## Technology Stack & Versions
 
@@ -24,7 +21,7 @@ Upcoming modules (not yet implemented): Partner Organization Management (Module 
 - **Java:** 27 (`27.0.1.1` runtime; `<java.version>17</java.version>` compiler release)
 - **Spring Boot:** `4.2.0` (`spring-boot-starter-webmvc`, `spring-boot-starter-data-jpa`, `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-boot-devtools`)
 - **JWT:** `io.jsonwebtoken:jjwt-*` `0.12.6`
-- **Utilities:** Lombok, BCryptPasswordEncoder
+- **Utilities:** Lombok, `BCryptPasswordEncoder`
 - **Database Driver:** MySQL Connector/J
 - **Build Tool:** Maven Wrapper (`mvnw` / `mvnw.cmd`)
 
@@ -39,90 +36,62 @@ Upcoming modules (not yet implemented): Partner Organization Management (Module 
 ### Database
 - **MySQL:** `8.0` (`relieflink` schema; `relieflink_test` for isolated test runs)
 
-## User Roles
+## User Roles & Permissions
 
-1. `COORDINATOR` – Field Coordinator (provisioned securely; public registration rejected with HTTP `403`)
-2. `PARTNER` – Partner Organization representative (can register publicly and log in prior to Module 3 organization verification)
-3. `VOLUNTEER` – Field Volunteer (can register publicly)
+1. `COORDINATOR` – Field Coordinator
+   - Provisioned securely (never via public registration).
+   - Views, searches, filters, approves, and rejects partner organizations with audit history.
+2. `PARTNER` – Partner Organization
+   - Registers one organization per account (`PENDING` by default), views/updates permitted profile fields, and corrects/resubmits rejected applications.
+   - Cannot self-verify or publish resource offers until `VERIFIED`.
+3. `VOLUNTEER` – Field Volunteer
+   - Denied access to all partner organization registration, management, and verification APIs/pages.
 
-## Authentication & Authorization API
+## Partner Organization Management Workflow & Rules
 
-### Public Endpoints
-- `GET /api/health` – Application availability check
-- `POST /api/auth/register` – Register `PARTNER` or `VOLUNTEER` account
-  - Body: `{ "name": "...", "email": "...", "password": "min 8 chars (<= 72 bytes)", "role": "PARTNER" | "VOLUNTEER" }`
-  - Responses: `201 Created` (`UserProfileDTO`), `400 Bad Request` (validation / invalid role), `403 Forbidden` (`COORDINATOR` registration attempt), `409 Conflict` (duplicate email)
-- `POST /api/auth/login` – Authenticate credentials and issue JWT
-  - Body: `{ "email": "...", "password": "..." }`
-  - Responses: `200 OK` (`AuthResponse`: `token`, `tokenType`, `expiresIn`, `userId`, `name`, `email`, `role`), `401 Unauthorized` (generic invalid credentials message)
+### Organization Types
+`NGO`, `Community Organization`, `Government Organization`, `Educational Institution`, `Healthcare Organization`, `Private Organization`, `Other`.
 
-### Protected Endpoints (`Authorization: Bearer <JWT>`)
-- `GET /api/auth/me` – Returns current authenticated `UserProfileDTO` (`id`, `name`, `email`, `role`, `createdAt`) from security context
-- `GET /api/coordinator/access`, `/api/coordinator/**`, `/api/reports/**` – `ROLE_COORDINATOR` only
-- `GET /api/partner/access`, `/api/partner/**` – `ROLE_PARTNER` only
-- `GET /api/volunteer/access`, `/api/volunteer/**` – `ROLE_VOLUNTEER` only
-- `GET /api/notifications` – Any authenticated user
+### Verification Statuses & Transitions
+- `PENDING` – Default on registration and after resubmission.
+- `VERIFIED` – Approved by a coordinator (eligible to publish resource offers in Module 5).
+- `REJECTED` – Rejected by a coordinator with a required reason (`verificationRemarks`).
 
-## JWT & Logout Security Notes
+Allowed transitions:
+- New registration → `PENDING`
+- `PENDING` → `VERIFIED` (coordinator approval)
+- `PENDING` → `REJECTED` (coordinator rejection with reason)
+- `REJECTED` → `PENDING` (partner resubmission)
 
-- JWTs are signed with HMAC-SHA using `JWT_SECRET` (minimum 32 bytes) and expire based on `JWT_EXPIRATION_MS` (default `86400000` ms / 24 hours).
-- `JwtAuthenticationFilter` validates Bearer tokens and loads authorities from `CustomUserDetailsService` on each request using stateless sessions (`SessionCreationPolicy.STATELESS`).
-- **Client-side logout:** Removing `relieflink_token` from `localStorage` clears frontend session state and blocks protected React routes, but does **not** revoke an already-issued JWT on the server before expiration.
-- **Token storage & transport:** `localStorage` is used for JWT persistence for Module 1/2 compatibility; because `localStorage` is accessible to JavaScript (XSS risk), production deployments must serve over **HTTPS** with strict CSP/XSS protections.
+### Profile Update Rules
+- `PENDING` and `REJECTED`: partners may edit `name`, `type`, `contactPerson`, `contactNumber`, and `serviceArea` (preserving current status until explicit resubmission).
+- `VERIFIED`: partners may update `contactPerson` and `contactNumber` only; identity fields (`name`, `type`, `serviceArea`) are locked (`409 Conflict` if changed).
 
-## Frontend Authentication Routes
+## API Endpoints
 
-- `/login` – Email/password sign-in with show/hide password, validation, and role-based redirect
-- `/register` – Account registration (`PARTNER` or `VOLUNTEER` only) with confirm password validation and redirect to `/login`
-- `/unauthorized` – HTTP 403 access-denied view
-- `/coordinator/dashboard` – Protected `COORDINATOR` landing route
-- `/partner/dashboard` – Protected `PARTNER` landing route
-- `/volunteer/dashboard` – Protected `VOLUNTEER` landing route
+### Authentication & Health
+- `GET /api/health` – Public availability check
+- `POST /api/auth/register` – Public `PARTNER` / `VOLUNTEER` registration (`201 Created`, `403` for `COORDINATOR`, `409` for duplicate email)
+- `POST /api/auth/login` – Public login returning JWT `AuthResponse` (`200 OK`, `401` on invalid credentials)
+- `GET /api/auth/me` – Authenticated user profile (`200 OK`)
 
-## Project Folder Structure
+### Partner Organization (Role: `PARTNER`)
+- `POST /api/partners` – Register partner organization (`201 Created`, `409` if already registered)
+- `GET /api/partners/me` – Get authenticated partner's organization (`200 OK`, `404` if not yet registered)
+- `PUT /api/partners/me` – Update permitted organization profile fields (`200 OK`, `409` if modifying locked `VERIFIED` identity fields)
+- `POST /api/partners/me/resubmit` – Resubmit `REJECTED` organization to `PENDING` (`200 OK`, `409` if not `REJECTED`)
 
-```text
-ReliefLink_Project/
-├── .env.example
-├── .gitattributes
-├── .gitignore
-├── mvnw
-├── mvnw.cmd
-├── pom.xml
-├── README.md
-├── src/
-│   ├── main/
-│   │   ├── java/com/relieflink/
-│   │   │   ├── ReliefLinkApplication.java
-│   │   │   ├── config/ (AppConfig, DataInitializer)
-│   │   │   ├── controllers/ (HealthController, AuthController, RoleAccessController)
-│   │   │   ├── dto/ (ApiErrorResponse, HealthResponse, RegisterRequest, LoginRequest, AuthResponse, UserProfileDTO)
-│   │   │   ├── exceptions/ (GlobalExceptionHandler + custom exceptions)
-│   │   │   ├── models/ (User, PartnerOrganization, AidNeed, ResourceOffer, Allocation, DispatchTask, DeliveryProof, AuditEvent + enums)
-│   │   │   ├── repos/ (8 JpaRepository interfaces)
-│   │   │   ├── security/ (SecurityConfig, JwtService, JwtAuthenticationFilter, CustomUserDetailsService)
-│   │   │   └── services/ (HealthService, HealthServiceImpl, AuthService, AuthServiceImpl)
-│   │   └── resources/ (application.properties, application-dev.properties)
-│   └── test/
-│       ├── java/com/relieflink/ (ReliefLinkApplicationTests, AuthControllerIntegrationTest, DataInitializerTest)
-│       └── resources/ (application-test.properties)
-└── frontend/
-    ├── .env.example
-    ├── index.html
-    ├── package.json
-    ├── vite.config.js
-    └── src/
-        ├── api/ (axiosInstance.js, axiosClient.js, authApi.js, healthApi.js)
-        ├── components/ (Navbar.jsx)
-        ├── context/ (AuthContext.jsx)
-        ├── hooks/ (useAuth.js)
-        ├── layouts/ (MainLayout.jsx)
-        ├── pages/ (HomePage.jsx, auth/Login.jsx, auth/Register.jsx, auth/Unauthorized.jsx, dashboards/RoleDashboardPlaceholder.jsx)
-        ├── routes/ (AppRoutes.jsx, ProtectedRoute.jsx, RoleBasedRoute.jsx)
-        ├── styles/ (app.css)
-        ├── test/ (setup.js, AuthModule.test.jsx)
-        └── utils/ (constants.js)
-```
+### Coordinator Verification (Role: `COORDINATOR`)
+- `GET /api/coordinator/partners` – Paginated/filtered list (`search`, `type`, `area`, `status`, `page`, `size`, `sort`)
+- `GET /api/coordinator/partners/{id}` – Organization details, responsible coordinator, and audit history (`200 OK`, `404` if missing)
+- `PATCH /api/coordinator/partners/{id}/approve` – Approve `PENDING` organization with optional `remarks` (`200 OK`, `409` on invalid state or concurrent modification)
+- `PATCH /api/coordinator/partners/{id}/reject` – Reject `PENDING` organization with required `reason` (`200 OK`, `400` if blank reason, `409` on invalid state or concurrent modification)
+
+### Frontend Routes
+- Public: `/`, `/login`, `/register`, `/unauthorized`
+- Partner: `/partner/dashboard`, `/partner/organization`, `/partner/organization/register`
+- Coordinator: `/coordinator/dashboard`, `/coordinator/partners`, `/coordinator/partners/:id`
+- Volunteer: `/volunteer/dashboard`
 
 ## MySQL Configuration & Environment Variables
 
@@ -151,19 +120,14 @@ Use [.env.example](.env.example) as a reference (never commit real secrets):
 Frontend ([frontend/.env.example](frontend/.env.example)):
 - `VITE_API_BASE_URL` – Backend API base URL (default `http://localhost:8080`)
 
-## Coordinator Account Provisioning
-
-- **Development (`dev` profile):** [DataInitializer.java](src/main/java/com/relieflink/config/DataInitializer.java) reads `COORDINATOR_NAME`, `COORDINATOR_EMAIL`, and `COORDINATOR_PASSWORD` on startup, hashes the password with BCrypt, and inserts the account only if `COORDINATOR_EMAIL` does not already exist. Passwords are never logged.
-- **Production:** Run with a non-`dev` profile (`DataInitializer` is disabled) and provision coordinator accounts securely via controlled database migration or an encrypted administrative onboarding process with rotated credentials.
-
-## Setup, Startup & Test Commands
+## Setup, Startup & Testing Instructions
 
 ### Backend
 
 From `ReliefLink_Project`:
 
 ```powershell
-# Run backend tests against isolated relieflink_test schema
+# Run backend tests (Auth, DataInitializer, Partner Organization & Health) against isolated relieflink_test DB
 .\mvnw.cmd clean test
 
 # Start the Spring Boot backend
