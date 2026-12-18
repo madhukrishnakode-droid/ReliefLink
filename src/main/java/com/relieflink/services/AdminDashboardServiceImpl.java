@@ -17,6 +17,7 @@ import com.relieflink.dto.DashboardAttentionDTO;
 import com.relieflink.dto.PartnerDetailsDTO;
 import com.relieflink.models.AllocationStatus;
 import com.relieflink.models.AuditEvent;
+import com.relieflink.models.CoordinatorApprovalStatus;
 import com.relieflink.models.NeedStatus;
 import com.relieflink.models.OfferStatus;
 import com.relieflink.models.Role;
@@ -91,11 +92,14 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
 		}
 		long totalOrgs = pendingOrgs + verifiedOrgs + rejectedOrgs;
 
+		long pendingCoords = adminUserService
+			.getCoordinators(null, null, true, false, CoordinatorApprovalStatus.PENDING, 0, 1, "createdAt,desc")
+			.getTotalElements();
 		List<AdminCoordinatorDTO> unassignedCoords = adminUserService
-			.getCoordinators(null, null, true, true, 0, 5, "createdAt,desc")
+			.getCoordinators(null, null, true, true, CoordinatorApprovalStatus.APPROVED, 0, 5, "createdAt,desc")
 			.getContent();
 		long unassignedCoordCount = adminUserService
-			.getCoordinators(null, null, true, true, 0, 1, "createdAt,desc")
+			.getCoordinators(null, null, true, true, CoordinatorApprovalStatus.APPROVED, 0, 1, "createdAt,desc")
 			.getTotalElements();
 
 		long totalNeeds = 0;
@@ -157,6 +161,16 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
 			.getContent();
 
 		List<DashboardAttentionDTO> attention = new ArrayList<>();
+		if (pendingCoords > 0) {
+			attention.add(new DashboardAttentionDTO(
+				"PENDING_COORDINATORS",
+				"Pending Field Coordinator Applications",
+				pendingCoords + " Field Coordinator registration(s) await administrator approval.",
+				pendingCoords,
+				"HIGH",
+				"/admin/coordinators?tab=PENDING"
+			));
+		}
 		if (pendingOrgs > 0) {
 			attention.add(new DashboardAttentionDTO(
 				"PENDING_PARTNERS",
@@ -202,6 +216,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
 			verifiedOrgs,
 			rejectedOrgs,
 			totalCoordinators,
+			pendingCoords,
 			activeCoordinators,
 			unassignedCoordCount,
 			totalPartners,

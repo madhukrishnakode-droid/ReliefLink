@@ -52,6 +52,21 @@ export async function updateCoordinatorAreas(id, assignedAreas) {
   return response.data;
 }
 
+export async function approveCoordinator(id, payload = {}) {
+  const response = await axiosInstance.patch(`/api/admin/coordinators/${id}/approve`, {
+    remarks: payload?.remarks?.trim() || null,
+    assignedAreas: Array.isArray(payload?.assignedAreas) ? payload.assignedAreas : undefined
+  });
+  return response.data;
+}
+
+export async function rejectCoordinator(id, reason) {
+  const response = await axiosInstance.patch(`/api/admin/coordinators/${id}/reject`, {
+    reason
+  });
+  return response.data;
+}
+
 export async function getAdminOrganizations(params = {}) {
   const response = await axiosInstance.get('/api/admin/partners', {
     params: cleanParams(params)

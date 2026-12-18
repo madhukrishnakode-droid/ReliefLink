@@ -1,6 +1,7 @@
 package com.relieflink.services;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -21,13 +22,16 @@ import org.springframework.transaction.annotation.Transactional;
 import com.relieflink.dto.AdminCoordinatorDTO;
 import com.relieflink.dto.AdminUserDTO;
 import com.relieflink.dto.AdminUserDetailsDTO;
+import com.relieflink.dto.ApproveCoordinatorRequest;
 import com.relieflink.dto.CreateCoordinatorRequest;
 import com.relieflink.dto.PagedResponse;
+import com.relieflink.dto.RejectCoordinatorRequest;
 import com.relieflink.dto.UpdateCoordinatorAreasRequest;
 import com.relieflink.exceptions.BadRequestException;
 import com.relieflink.exceptions.ConflictException;
 import com.relieflink.exceptions.ResourceNotFoundException;
 import com.relieflink.models.AllocationStatus;
+import com.relieflink.models.CoordinatorApprovalStatus;
 import com.relieflink.models.CoordinatorAreaSupport;
 import com.relieflink.models.NeedStatus;
 import com.relieflink.models.NotificationSeverity;
@@ -244,6 +248,7 @@ public class AdminUserServiceImpl implements AdminUserService {
 			String area,
 			Boolean active,
 			boolean unassignedOnly,
+			CoordinatorApprovalStatus approvalStatus,
 			int page,
 			int size,
 			String sort) {
@@ -262,10 +267,12 @@ public class AdminUserServiceImpl implements AdminUserService {
 		);
 		List<AdminCoordinatorDTO> filtered = allCoordinators.stream()
 			.filter(u -> active == null || u.isActive() == active)
+			.filter(u -> approvalStatus == null || u.resolveCoordinatorApprovalStatus() == approvalStatus)
 			.filter(u -> !unassignedOnly || u.getAssignedAreaList().isEmpty())
 			.filter(u -> searchLower == null
 				|| (u.getName() != null && u.getName().toLowerCase(Locale.ROOT).contains(searchLower))
 				|| (u.getEmail() != null && u.getEmail().toLowerCase(Locale.ROOT).contains(searchLower))
+				|| (u.getRequestedArea() != null && u.getRequestedArea().toLowerCase(Locale.ROOT).contains(searchLower))
 				|| u.getAssignedAreaList().stream().anyMatch(a -> a.toLowerCase(Locale.ROOT).contains(searchLower)))
 			.filter(u -> normalizedAreaKey.isEmpty() || CoordinatorAreaSupport.hasAreaAccess(u, normalizedAreaKey))
 			.map(this::toCoordinatorDTO)
@@ -313,6 +320,10 @@ public class AdminUserServiceImpl implements AdminUserService {
 		coordinator.setPasswordHash(passwordEncoder.encode(request.getPassword()));
 		coordinator.setRole(Role.COORDINATOR);
 		coordinator.setActive(true);
+		coordinator.setApprovalStatus(CoordinatorApprovalStatus.APPROVED);
+		coordinator.setReviewedById(admin.getId());
+		coordinator.setReviewedByName(admin.getName());
+		coordinator.setReviewedAt(LocalDateTime.now());
 		coordinator.setAssignedAreaList(areas);
 
 		User saved;
@@ -351,6 +362,118 @@ public class AdminUserServiceImpl implements AdminUserService {
 
 	@Override
 	@Transactional
+	public AdminCoordinatorDTO approveCoordinator(
+			Long coordinatorId,
+			String adminEmail,
+			ApproveCoordinatorRequest request) {
+		User admin = loadAdmin(adminEmail);
+		User target = userRepo.findByIdForUpdate(coordinatorId)
+			.orElseThrow(() -> new ResourceNotFoundException("Coordinator not found with id: " + coordinatorId));
+		if (target.getRole() != Role.COORDINATOR) {
+			throw new BadRequestException("Only Field Coordinator registrations can be approved.");
+		}
+		if (target.resolveCoordinatorApprovalStatus() != CoordinatorApprovalStatus.PENDING) {
+			throw new ConflictException("Only PENDING Field Coordinator registrations can be approved.");
+		}
+
+		List<String> initialAreas = request != null && request.getAssignedAreas() != null
+			? CoordinatorAreaSupport.normalizeAreaList(request.getAssignedAreas())
+			: List.of();
+		String remarks = request != null && request.getRemarks() != null && !request.getRemarks().isBlank()
+			? request.getRemarks().trim()
+			: null;
+
+		target.setApprovalStatus(CoordinatorApprovalStatus.APPROVED);
+		target.setApprovalRemarks(remarks);
+		target.setReviewedById(admin.getId());
+		target.setReviewedByName(admin.getName());
+		target.setReviewedAt(LocalDateTime.now());
+		if (!initialAreas.isEmpty()) {
+			target.setAssignedAreaList(initialAreas);
+		}
+		User saved = userRepo.saveAndFlush(target);
+
+		String areaSummary = initialAreas.isEmpty()
+			? "no authorized service areas assigned yet"
+			: "authorized service areas [" + String.join(", ", initialAreas) + "]";
+		auditService.recordEvent(
+			admin,
+			"User",
+			saved.getId(),
+			"COORDINATOR_APPROVED",
+			"Administrator approved Field Coordinator registration for '" + saved.getName()
+				+ "' (" + saved.getEmail() + ") with " + areaSummary + "."
+		);
+
+		notificationService.notifyUser(
+			saved,
+			NotificationType.COORDINATOR_APPROVED,
+			NotificationSeverity.SUCCESS,
+			"Field Coordinator account approved",
+			initialAreas.isEmpty()
+				? "Your Field Coordinator registration was approved. An administrator will assign your authorized service areas."
+				: "Your Field Coordinator registration was approved for service area(s): "
+					+ String.join(", ", initialAreas) + ".",
+			"User",
+			saved.getId(),
+			"COORDINATOR_APPROVED:" + saved.getId() + ":" + System.nanoTime()
+		);
+		return toCoordinatorDTO(saved);
+	}
+
+	@Override
+	@Transactional
+	public AdminCoordinatorDTO rejectCoordinator(
+			Long coordinatorId,
+			String adminEmail,
+			RejectCoordinatorRequest request) {
+		User admin = loadAdmin(adminEmail);
+		if (request == null || request.getReason() == null || request.getReason().isBlank()) {
+			throw new BadRequestException("Rejection reason is required.");
+		}
+		User target = userRepo.findByIdForUpdate(coordinatorId)
+			.orElseThrow(() -> new ResourceNotFoundException("Coordinator not found with id: " + coordinatorId));
+		if (target.getRole() != Role.COORDINATOR) {
+			throw new BadRequestException("Only Field Coordinator registrations can be rejected.");
+		}
+		if (target.resolveCoordinatorApprovalStatus() != CoordinatorApprovalStatus.PENDING) {
+			throw new ConflictException("Only PENDING Field Coordinator registrations can be rejected.");
+		}
+
+		String reason = request.getReason().trim();
+		target.setApprovalStatus(CoordinatorApprovalStatus.REJECTED);
+		target.setApprovalRemarks(reason);
+		target.setReviewedById(admin.getId());
+		target.setReviewedByName(admin.getName());
+		target.setReviewedAt(LocalDateTime.now());
+		target.setAssignedAreaList(List.of());
+		User saved = userRepo.saveAndFlush(target);
+
+		auditService.recordEvent(
+			admin,
+			"User",
+			saved.getId(),
+			"COORDINATOR_REJECTED",
+			"Administrator rejected Field Coordinator registration for '" + saved.getName()
+				+ "' (" + saved.getEmail() + "). Reason: " + reason
+		);
+
+		notificationService.notifyUser(
+			saved,
+			NotificationType.COORDINATOR_REJECTED,
+			NotificationSeverity.WARNING,
+			"Field Coordinator registration rejected",
+			"Your Field Coordinator application was rejected: " + reason
+				+ " You can update your details and resubmit from your account status page.",
+			"User",
+			saved.getId(),
+			"COORDINATOR_REJECTED:" + saved.getId() + ":" + System.nanoTime()
+		);
+		return toCoordinatorDTO(saved);
+	}
+
+	@Override
+	@Transactional
 	public AdminCoordinatorDTO updateCoordinatorAreas(
 			Long coordinatorId,
 			String adminEmail,
@@ -360,6 +483,11 @@ public class AdminUserServiceImpl implements AdminUserService {
 			.orElseThrow(() -> new ResourceNotFoundException("Coordinator not found with id: " + coordinatorId));
 		if (target.getRole() != Role.COORDINATOR) {
 			throw new BadRequestException("Service areas can only be assigned to Field Coordinator accounts.");
+		}
+		if (target.resolveCoordinatorApprovalStatus() != CoordinatorApprovalStatus.APPROVED) {
+			throw new ConflictException(
+				"Field Coordinator registration must be approved before authorized service areas can be assigned."
+			);
 		}
 		List<String> previousAreas = target.getAssignedAreaList();
 		List<String> nextAreas = CoordinatorAreaSupport.normalizeAreaList(
@@ -413,6 +541,8 @@ public class AdminUserServiceImpl implements AdminUserService {
 			user.getRole(),
 			user.isActive(),
 			user.getAssignedAreaList(),
+			user.resolveCoordinatorApprovalStatus(),
+			user.getRequestedArea(),
 			org != null ? org.getId() : null,
 			org != null ? org.getName() : null,
 			org != null ? org.getVerificationStatus() : null,
@@ -442,6 +572,10 @@ public class AdminUserServiceImpl implements AdminUserService {
 			user.getRole(),
 			user.isActive(),
 			user.getAssignedAreaList(),
+			user.resolveCoordinatorApprovalStatus(),
+			user.getRequestedArea(),
+			user.getApprovalRemarks(),
+			user.getReviewedAt(),
 			org != null ? org.getId() : null,
 			org != null ? org.getName() : null,
 			org != null ? org.getVerificationStatus() : null,
@@ -459,11 +593,17 @@ public class AdminUserServiceImpl implements AdminUserService {
 		long activeNeeds = aidNeedRepo.countByCreatedByIdAndStatusIn(coordinator.getId(), ACTIVE_NEED_STATUSES);
 		long activeAllocs = allocationRepo.countByCreatedByIdAndStatusIn(coordinator.getId(), ACTIVE_ALLOCATION_STATUSES);
 		long dispatchesCreated = dispatchTaskRepo.countByAssignedById(coordinator.getId());
+		String reviewedByName = coordinator.getReviewedByName();
 		return new AdminCoordinatorDTO(
 			coordinator.getId(),
 			coordinator.getName(),
 			coordinator.getEmail(),
 			coordinator.isActive(),
+			coordinator.resolveCoordinatorApprovalStatus(),
+			coordinator.getRequestedArea(),
+			coordinator.getApprovalRemarks(),
+			coordinator.getReviewedAt(),
+			reviewedByName,
 			coordinator.getAssignedAreaList(),
 			totalNeeds,
 			activeNeeds,

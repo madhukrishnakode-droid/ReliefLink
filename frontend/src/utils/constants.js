@@ -27,7 +27,30 @@ export const ROLE_DASHBOARD_PATHS = {
   [ROLES.VOLUNTEER]: '/volunteer/dashboard'
 };
 
-export function getDashboardPathForRole(role) {
+export const COORDINATOR_APPROVAL_STATUSES = {
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED'
+};
+
+export function isCoordinatorRestricted(userOrStatus, maybeRole) {
+  const role = maybeRole || userOrStatus?.role;
+  const status = maybeRole ? userOrStatus : userOrStatus?.approvalStatus;
+  return (
+    role === ROLES.COORDINATOR &&
+    (status === COORDINATOR_APPROVAL_STATUSES.PENDING ||
+      status === COORDINATOR_APPROVAL_STATUSES.REJECTED)
+  );
+}
+
+export function getDashboardPathForRole(role, approvalStatus = null) {
+  if (
+    role === ROLES.COORDINATOR &&
+    (approvalStatus === COORDINATOR_APPROVAL_STATUSES.PENDING ||
+      approvalStatus === COORDINATOR_APPROVAL_STATUSES.REJECTED)
+  ) {
+    return '/coordinator/status';
+  }
   return ROLE_DASHBOARD_PATHS[role] || '/';
 }
 

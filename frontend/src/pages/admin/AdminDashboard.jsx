@@ -61,10 +61,18 @@ export default function AdminDashboard() {
               <DashboardStatCard
                 title="Field Coordinators"
                 value={data.activeCoordinators}
-                subtitle={`Total ${data.totalCoordinators} • Unassigned areas ${data.unassignedCoordinatorsCount}`}
+                subtitle={`Total ${data.totalCoordinators} • Pending ${data.pendingCoordinators ?? 0} • Unassigned ${data.unassignedCoordinators ?? data.unassignedCoordinatorsCount ?? 0}`}
                 tone="info"
-                to="/admin/coordinators"
-                actionLabel="Assign service areas"
+                to={
+                  (data.pendingCoordinators ?? 0) > 0
+                    ? '/admin/coordinators?tab=PENDING'
+                    : '/admin/coordinators'
+                }
+                actionLabel={
+                  (data.pendingCoordinators ?? 0) > 0
+                    ? 'Review applications'
+                    : 'Assign service areas'
+                }
               />
             </div>
             <div className="col-12 col-sm-6 col-xl-3">

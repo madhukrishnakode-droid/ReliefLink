@@ -82,12 +82,29 @@ public final class CoordinatorAreaSupport {
 		return List.copyOf(keys);
 	}
 
-	public static void requireAreaAccess(User coordinator, String targetArea, String actionDescription) {
+	public static void requireApprovedCoordinator(User coordinator, String actionDescription) {
 		if (coordinator == null || coordinator.getRole() != Role.COORDINATOR) {
 			throw new org.springframework.security.access.AccessDeniedException(
 				"Only field coordinators can " + actionDescription + "."
 			);
 		}
+		CoordinatorApprovalStatus approvalStatus = coordinator.resolveCoordinatorApprovalStatus();
+		if (approvalStatus == CoordinatorApprovalStatus.PENDING) {
+			throw new org.springframework.security.access.AccessDeniedException(
+				"Your Field Coordinator registration is pending administrator approval before you can "
+				+ actionDescription + "."
+			);
+		}
+		if (approvalStatus == CoordinatorApprovalStatus.REJECTED) {
+			throw new org.springframework.security.access.AccessDeniedException(
+				"Your Field Coordinator registration was rejected. Review feedback and resubmit before you can "
+				+ actionDescription + "."
+			);
+		}
+	}
+
+	public static void requireAreaAccess(User coordinator, String targetArea, String actionDescription) {
+		requireApprovedCoordinator(coordinator, actionDescription);
 		List<String> assigned = coordinator.getAssignedAreaList();
 		if (assigned.isEmpty()) {
 			throw new org.springframework.security.access.AccessDeniedException(

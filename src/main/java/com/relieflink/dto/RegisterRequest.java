@@ -28,11 +28,27 @@ public class RegisterRequest {
 	@NotBlank(message = "Role is required.")
 	private String role;
 
+	@Size(max = 160, message = "Preferred service area must not exceed 160 characters.")
+	private String preferredServiceArea;
+
 	public RegisterRequest(String name, String email, String password, String role) {
 		this.name = name;
 		setEmail(email);
 		this.password = password;
 		this.role = role;
+	}
+
+	public RegisterRequest(
+			String name,
+			String email,
+			String password,
+			String role,
+			String preferredServiceArea) {
+		this.name = name;
+		setEmail(email);
+		this.password = password;
+		this.role = role;
+		this.preferredServiceArea = preferredServiceArea;
 	}
 
 	public void setEmail(String email) {

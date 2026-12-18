@@ -83,6 +83,28 @@ public class User {
 	@Column(name = "assigned_areas", columnDefinition = "TEXT")
 	private String assignedAreas;
 
+	@Enumerated(EnumType.STRING)
+	@Column(name = "approval_status", length = 20, columnDefinition = "VARCHAR(20)")
+	private CoordinatorApprovalStatus approvalStatus;
+
+	@Size(max = 160)
+	@Column(name = "requested_area", length = 160)
+	private String requestedArea;
+
+	@Size(max = 500)
+	@Column(name = "approval_remarks", length = 500)
+	private String approvalRemarks;
+
+	@Column(name = "reviewed_by_id")
+	private Long reviewedById;
+
+	@Size(max = 120)
+	@Column(name = "reviewed_by_name", length = 120)
+	private String reviewedByName;
+
+	@Column(name = "reviewed_at")
+	private LocalDateTime reviewedAt;
+
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private LocalDateTime createdAt;
@@ -120,6 +142,10 @@ public class User {
 		if (name != null) {
 			name = name.trim();
 		}
+		if (requestedArea != null) {
+			String trimmed = requestedArea.trim();
+			requestedArea = trimmed.isEmpty() ? null : trimmed;
+		}
 	}
 
 	public List<String> getAssignedAreaList() {
@@ -128,5 +154,18 @@ public class User {
 
 	public void setAssignedAreaList(List<String> areas) {
 		this.assignedAreas = CoordinatorAreaSupport.serializeAreas(areas);
+	}
+
+	public CoordinatorApprovalStatus resolveCoordinatorApprovalStatus() {
+		if (this.role != Role.COORDINATOR) {
+			return null;
+		}
+		return this.approvalStatus != null ? this.approvalStatus : CoordinatorApprovalStatus.APPROVED;
+	}
+
+	public boolean isCoordinatorApproved() {
+		return this.role == Role.COORDINATOR
+			&& this.active
+			&& resolveCoordinatorApprovalStatus() == CoordinatorApprovalStatus.APPROVED;
 	}
 }

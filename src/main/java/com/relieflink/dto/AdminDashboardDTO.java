@@ -24,6 +24,7 @@ public class AdminDashboardDTO {
 	private long rejectedOrganizations;
 
 	private long totalCoordinators;
+	private long pendingCoordinators;
 	private long activeCoordinators;
 	private long unassignedCoordinators;
 	private long totalPartners;

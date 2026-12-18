@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import com.relieflink.models.CoordinatorApprovalStatus;
 import com.relieflink.models.CoordinatorAreaSupport;
 import com.relieflink.models.Role;
 import com.relieflink.models.User;
@@ -108,8 +109,11 @@ public class DataInitializer implements CommandLineRunner {
 		user.setPasswordHash(passwordEncoder.encode(rawPassword));
 		user.setRole(targetRole);
 		user.setActive(true);
-		if (targetRole == Role.COORDINATOR && areas != null && !areas.isEmpty()) {
-			user.setAssignedAreaList(areas);
+		if (targetRole == Role.COORDINATOR) {
+			user.setApprovalStatus(CoordinatorApprovalStatus.APPROVED);
+			if (areas != null && !areas.isEmpty()) {
+				user.setAssignedAreaList(areas);
+			}
 		}
 
 		userRepo.save(user);

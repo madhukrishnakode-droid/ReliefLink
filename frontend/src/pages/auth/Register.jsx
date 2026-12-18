@@ -11,6 +11,7 @@ export default function Register() {
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [preferredServiceArea, setPreferredServiceArea] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [accountType, setAccountType] = useState(ROLES.PARTNER);
@@ -40,6 +41,15 @@ export default function Register() {
       errors.email = 'Please enter a valid email address.';
     }
 
+    if (accountType === ROLES.COORDINATOR) {
+      const trimmedArea = preferredServiceArea.trim();
+      if (!trimmedArea) {
+        errors.preferredServiceArea = 'Preferred service area is required for Field Coordinator registration.';
+      } else if (trimmedArea.length > 160) {
+        errors.preferredServiceArea = 'Preferred service area must not exceed 160 characters.';
+      }
+    }
+
     if (!password) {
       errors.password = 'Password is required.';
     } else if (password.length < 8) {
@@ -54,8 +64,8 @@ export default function Register() {
       errors.confirmPassword = 'Passwords do not match.';
     }
 
-    if (![ROLES.PARTNER, ROLES.VOLUNTEER].includes(accountType)) {
-      errors.role = 'Please select Partner Organization or Volunteer.';
+    if (![ROLES.COORDINATOR, ROLES.PARTNER, ROLES.VOLUNTEER].includes(accountType)) {
+      errors.role = 'Please select Field Coordinator, Partner Organization, or Volunteer.';
     }
 
     setFieldErrors(errors);
@@ -76,13 +86,20 @@ export default function Register() {
 
     setSubmitting(true);
     try {
-      await register({
+      const payload = {
         name: name.trim(),
         email: email.trim(),
         password,
         role: accountType
-      });
-      const message = 'Registration successful. Please sign in with your new account.';
+      };
+      if (accountType === ROLES.COORDINATOR) {
+        payload.preferredServiceArea = preferredServiceArea.trim();
+      }
+      await register(payload);
+      const message =
+        accountType === ROLES.COORDINATOR
+          ? 'Registration successful. Your Field Coordinator account is pending Administrator approval—please sign in to view your account status.'
+          : 'Registration successful. Please sign in with your new account.';
       setSuccessMessage(message);
       navigate('/login', { replace: true, state: { message } });
     } catch (error) {
@@ -106,7 +123,7 @@ export default function Register() {
             <div className="mb-4 text-center">
               <h1 className="h4 fw-bold mb-1">Create your {APP_NAME} account</h1>
               <p className="text-muted small mb-0">
-                Register as a Partner Organization representative or Volunteer
+                Register as a Field Coordinator, Partner Organization representative, or Volunteer
               </p>
             </div>
 
@@ -168,11 +185,41 @@ export default function Register() {
                   onChange={(e) => setAccountType(e.target.value)}
                   disabled={submitting}
                 >
+                  <option value={ROLES.COORDINATOR}>Field Coordinator</option>
                   <option value={ROLES.PARTNER}>Partner Organization</option>
                   <option value={ROLES.VOLUNTEER}>Volunteer</option>
                 </select>
                 {fieldErrors.role && <div className="invalid-feedback">{fieldErrors.role}</div>}
+                {accountType === ROLES.COORDINATOR && (
+                  <div className="form-text">
+                    Field Coordinator accounts require Administrator approval and authorized service-area assignment before operational tools open.
+                  </div>
+                )}
               </div>
+
+              {accountType === ROLES.COORDINATOR && (
+                <div className="mb-3">
+                  <label htmlFor="register-preferred-area" className="form-label">
+                    Preferred Service Area
+                  </label>
+                  <input
+                    id="register-preferred-area"
+                    type="text"
+                    className={`form-control ${fieldErrors.preferredServiceArea ? 'is-invalid' : ''}`}
+                    value={preferredServiceArea}
+                    onChange={(e) => setPreferredServiceArea(e.target.value)}
+                    placeholder="e.g. Harbor Ward or North District"
+                    maxLength={160}
+                    disabled={submitting}
+                  />
+                  {fieldErrors.preferredServiceArea && (
+                    <div className="invalid-feedback">{fieldErrors.preferredServiceArea}</div>
+                  )}
+                  <div className="form-text">
+                    Submitted as a preference for Administrator review; authorized areas are assigned after approval.
+                  </div>
+                </div>
+              )}
 
               <div className="mb-3">
                 <label htmlFor="register-password" className="form-label">

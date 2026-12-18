@@ -211,7 +211,7 @@ class AuthControllerIntegrationTest {
 	}
 
 	@Test
-	void registerInvalidRoleReturnsBadRequestAndAdminOrCoordinatorReturnsForbidden() throws Exception {
+	void registerInvalidRoleReturnsBadRequestAdminReturnsForbiddenAndCoordinatorRequiresAreaAsPending() throws Exception {
 		String invalidRole = objectMapper.writeValueAsString(Map.of(
 			"name", "Invalid Role Attempt",
 			"email", "invalidrole@example.org",
@@ -235,19 +235,38 @@ class AuthControllerIntegrationTest {
 			.andExpect(status().isForbidden())
 			.andExpect(jsonPath("$.status").value(403));
 
-		String coordinatorAttempt = objectMapper.writeValueAsString(Map.of(
-			"name", "Coord Attempt",
-			"email", "coord.public@example.org",
+		assertThat(userRepo.existsByEmail("admin@example.org")).isFalse();
+
+		String coordinatorWithoutArea = objectMapper.writeValueAsString(Map.of(
+			"name", "Coord Without Area",
+			"email", "coord.noarea@example.org",
 			"password", "StrongPass123!",
 			"role", "COORDINATOR"
 		));
 		mockMvc.perform(post("/api/auth/register")
 				.contentType(MediaType.APPLICATION_JSON)
-				.content(coordinatorAttempt))
-			.andExpect(status().isForbidden())
-			.andExpect(jsonPath("$.status").value(403));
+				.content(coordinatorWithoutArea))
+			.andExpect(status().isBadRequest());
 
-		assertThat(userRepo.existsByEmail("coord.public@example.org")).isFalse();
+		String coordinatorWithArea = objectMapper.writeValueAsString(Map.of(
+			"name", "Pending Field Coordinator",
+			"email", "coord.public@example.org",
+			"password", "StrongPass123!",
+			"role", "COORDINATOR",
+			"preferredServiceArea", "Coastal Sector"
+		));
+		mockMvc.perform(post("/api/auth/register")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(coordinatorWithArea))
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.role").value("COORDINATOR"))
+			.andExpect(jsonPath("$.approvalStatus").value("PENDING"))
+			.andExpect(jsonPath("$.preferredServiceArea").value("Coastal Sector"))
+			.andExpect(jsonPath("$.assignedAreas").isEmpty());
+
+		User savedCoord = userRepo.findByEmail("coord.public@example.org").orElseThrow();
+		assertThat(savedCoord.isActive()).isTrue();
+		assertThat(savedCoord.getAssignedAreaList()).isEmpty();
 	}
 
 	@Test

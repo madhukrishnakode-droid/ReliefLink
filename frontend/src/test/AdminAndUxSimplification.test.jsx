@@ -29,6 +29,7 @@ function renderApp(initialEntries) {
 describe('Admin Role Separation & UX Simplification Frontend', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    authApi.getCurrentUser.mockReset();
     localStorage.clear();
     notificationApi.getNotificationSummary.mockResolvedValue({
       unreadCount: 0,
@@ -273,6 +274,136 @@ describe('Admin Role Separation & UX Simplification Frontend', () => {
     renderApp(['/admin/reports']);
     await waitFor(() => {
       expect(reportApi.getReportOverview).toHaveBeenCalledWith(expect.any(Object), { reportScope: 'ADMIN' });
+    });
+  });
+
+  it('redirects pending and rejected coordinators to account status page and handles resubmission', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'pending-coord-jwt');
+    authApi.getCurrentUser.mockResolvedValue({
+      id: 40,
+      name: 'Maya Pending',
+      email: 'maya.pending@relieflink.org',
+      role: 'COORDINATOR',
+      approvalStatus: 'PENDING',
+      preferredServiceArea: 'East Harbor',
+      assignedAreas: [],
+      active: true
+    });
+
+    const pendingView = renderApp(['/coordinator/dashboard']);
+    expect(await screen.findByText('Pending Administrator Approval')).toBeInTheDocument();
+    expect(screen.getByText('East Harbor')).toBeInTheDocument();
+    expect(dashboardApi.getCoordinatorDashboard).not.toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: 'Community Needs' })).not.toBeInTheDocument();
+    pendingView.unmount();
+
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'rejected-coord-jwt');
+    authApi.getCurrentUser
+      .mockResolvedValueOnce({
+        id: 41,
+        name: 'Maya Rejected',
+        email: 'maya.rejected@relieflink.org',
+        role: 'COORDINATOR',
+        approvalStatus: 'REJECTED',
+        preferredServiceArea: 'East Harbor',
+        approvalRemarks: 'Incorrect district name',
+        assignedAreas: [],
+        active: true
+      })
+      .mockResolvedValueOnce({
+        id: 41,
+        name: 'Maya Rejected',
+        email: 'maya.rejected@relieflink.org',
+        role: 'COORDINATOR',
+        approvalStatus: 'PENDING',
+        preferredServiceArea: 'Harbor Zone',
+        assignedAreas: [],
+        active: true
+      });
+    authApi.resubmitCoordinatorRegistration.mockResolvedValue({
+      id: 41,
+      approvalStatus: 'PENDING',
+      preferredServiceArea: 'Harbor Zone'
+    });
+
+    renderApp(['/coordinator/needs']);
+    expect(await screen.findByText('Field Coordinator Account Status')).toBeInTheDocument();
+    expect(await screen.findByText(/Incorrect district name/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/preferred service area/i), {
+      target: { value: 'Harbor Zone' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /resubmit for approval/i }));
+
+    await waitFor(() => {
+      expect(authApi.resubmitCoordinatorRegistration).toHaveBeenCalledWith({
+        name: 'Maya Rejected',
+        preferredServiceArea: 'Harbor Zone'
+      });
+    });
+  });
+
+  it('supports Pending, Approved, and Rejected tabs with Admin coordinator approval and rejection', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'admin-jwt');
+    authApi.getCurrentUser.mockResolvedValue({
+      id: 1,
+      name: 'System Admin',
+      email: 'admin@relieflink.org',
+      role: 'ADMIN'
+    });
+
+    adminApi.getAdminCoordinators.mockImplementation(async (params = {}) => {
+      if (params.approvalStatus === 'PENDING') {
+        return {
+          content: [
+            {
+              id: 77,
+              name: 'Applicant Sara',
+              email: 'sara@relieflink.org',
+              active: true,
+              approvalStatus: 'PENDING',
+              preferredServiceArea: 'South Bay',
+              assignedAreas: [],
+              needsCreatedCount: 0,
+              activeNeedsCount: 0,
+              activeAllocationsCount: 0,
+              dispatchesCreatedCount: 0,
+              createdAt: '2026-12-18T11:00:00'
+            }
+          ],
+          page: 0,
+          size: 20,
+          totalElements: 1,
+          totalPages: 1
+        };
+      }
+      return { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 };
+    });
+    adminApi.approveCoordinator.mockResolvedValue({
+      id: 77,
+      name: 'Applicant Sara',
+      email: 'sara@relieflink.org',
+      approvalStatus: 'APPROVED',
+      assignedAreas: []
+    });
+
+    renderApp(['/admin/coordinators']);
+    expect(await screen.findByRole('tab', { name: /pending/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /approved/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /rejected/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /pending/i }));
+    expect(await screen.findByText('Applicant Sara')).toBeInTheDocument();
+    expect(screen.getByText('South Bay')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^approve$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /confirm approval/i }));
+
+    await waitFor(() => {
+      expect(adminApi.approveCoordinator).toHaveBeenCalledWith(77, {
+        remarks: '',
+        assignedAreas: undefined
+      });
     });
   });
 });

@@ -6,7 +6,7 @@ import { APP_NAME, getDashboardPathForRole } from '../../utils/constants';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Login() {
-  const { isAuthenticated, role, loading, login } = useAuth();
+  const { isAuthenticated, role, approvalStatus, loading, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -18,7 +18,7 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
 
   if (!loading && isAuthenticated) {
-    return <Navigate to={getDashboardPathForRole(role)} replace />;
+    return <Navigate to={getDashboardPathForRole(role, approvalStatus)} replace />;
   }
 
   const registrationMessage = location.state?.message || '';
@@ -55,7 +55,9 @@ export default function Login() {
         email: email.trim(),
         password
       });
-      navigate(getDashboardPathForRole(currentUser.role), { replace: true });
+      navigate(getDashboardPathForRole(currentUser.role, currentUser.approvalStatus), {
+        replace: true
+      });
     } catch (error) {
       const message =
         error?.response?.data?.message || 'Invalid email or password. Please try again.';

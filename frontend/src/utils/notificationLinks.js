@@ -22,6 +22,9 @@ export function resolveNotificationEntityPath(entityType, entityId, role, notifi
       case 'PartnerOrganization':
         return hasId ? `/admin/organizations/${entityId}` : '/admin/organizations';
       case 'User':
+        if (notificationType === 'COORDINATOR_REGISTERED' || notificationType === 'COORDINATOR_RESUBMITTED') {
+          return '/admin/coordinators?tab=PENDING';
+        }
         if (notificationType === 'COORDINATOR_CREATED' || notificationType === 'COORDINATOR_AREAS_UPDATED') {
           return '/admin/coordinators';
         }
@@ -43,6 +46,9 @@ export function resolveNotificationEntityPath(entityType, entityId, role, notifi
       case 'PartnerOrganization':
         return '/coordinator/partners';
       case 'User':
+        if (notificationType === 'COORDINATOR_REJECTED') {
+          return '/coordinator/status';
+        }
         return notificationType === 'COORDINATOR_AREAS_UPDATED' ? '/profile' : '/coordinator/dashboard';
       case 'AidNeed':
         return hasId ? `/coordinator/needs/${entityId}` : '/coordinator/needs';

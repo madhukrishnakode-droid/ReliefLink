@@ -4,7 +4,7 @@ import Sidebar from './Sidebar';
 import TopHeader from './TopHeader';
 
 export default function AuthenticatedLayout({ children }) {
-  const { role, assignedAreas } = useAuth();
+  const { role, approvalStatus, assignedAreas } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -20,6 +20,7 @@ export default function AuthenticatedLayout({ children }) {
 
       <Sidebar
         role={role}
+        approvalStatus={approvalStatus}
         assignedAreas={assignedAreas}
         collapsed={collapsed}
         mobileOpen={mobileOpen}

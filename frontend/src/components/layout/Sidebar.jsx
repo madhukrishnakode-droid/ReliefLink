@@ -87,7 +87,7 @@ const ICONS = {
   )
 };
 
-export function getNavItemsForRole(role) {
+export function getNavItemsForRole(role, approvalStatus = null) {
   switch (role) {
     case ROLES.ADMIN:
       return [
@@ -99,6 +99,11 @@ export function getNavItemsForRole(role) {
         { label: 'Audit History', to: '/admin/audit', icon: 'audit', matchPrefixes: ['/admin/audit'] }
       ];
     case ROLES.COORDINATOR:
+      if (approvalStatus === 'PENDING' || approvalStatus === 'REJECTED') {
+        return [
+          { label: 'Account Status', to: '/coordinator/status', icon: 'verification', matchPrefixes: ['/coordinator/status'] }
+        ];
+      }
       return [
         { label: 'Overview', to: '/coordinator/dashboard', icon: 'overview', matchPrefixes: ['/coordinator/dashboard'] },
         { label: 'Community Needs', to: '/coordinator/needs', icon: 'needs', matchPrefixes: ['/coordinator/needs'] },
@@ -146,16 +151,23 @@ export function getNavItemsForRole(role) {
   }
 }
 
-export default function Sidebar({ role, assignedAreas = [], collapsed, mobileOpen, onCloseMobile }) {
+export default function Sidebar({
+  role,
+  approvalStatus = null,
+  assignedAreas = [],
+  collapsed,
+  mobileOpen,
+  onCloseMobile
+}) {
   const { pathname } = useLocation();
-  const items = getNavItemsForRole(role);
+  const items = getNavItemsForRole(role, approvalStatus);
 
   return (
     <aside
       className={`rl-sidebar${collapsed ? ' collapsed' : ''}${mobileOpen ? ' mobile-open' : ''}`}
       aria-label="Primary sidebar navigation"
     >
-      <Link className="rl-sidebar-brand" to={getDashboardPathForRole(role)} onClick={onCloseMobile}>
+      <Link className="rl-sidebar-brand" to={getDashboardPathForRole(role, approvalStatus)} onClick={onCloseMobile}>
         <span className="badge bg-info text-dark me-2">RL</span>
         <span className="rl-brand-text">{APP_NAME}</span>
       </Link>
@@ -167,7 +179,11 @@ export default function Sidebar({ role, assignedAreas = [], collapsed, mobileOpe
         <div className="fw-semibold small text-white">{getRoleLabel(role)}</div>
         {role === ROLES.COORDINATOR && (
           <div className="mt-1">
-            {assignedAreas.length > 0 ? (
+            {approvalStatus === 'PENDING' ? (
+              <span className="badge bg-warning text-dark">Pending Approval</span>
+            ) : approvalStatus === 'REJECTED' ? (
+              <span className="badge bg-danger">Registration Rejected</span>
+            ) : assignedAreas.length > 0 ? (
               <span className="badge bg-light text-dark text-wrap text-start fw-normal">
                 Areas: {assignedAreas.join(', ')}
               </span>

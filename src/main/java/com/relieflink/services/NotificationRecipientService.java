@@ -28,7 +28,9 @@ public class NotificationRecipientService {
 
 	@Transactional(readOnly = true)
 	public List<User> getAllCoordinators() {
-		return userRepo.findByRoleAndActiveTrueOrderByNameAsc(Role.COORDINATOR);
+		return userRepo.findByRoleAndActiveTrueOrderByNameAsc(Role.COORDINATOR).stream()
+			.filter(User::isCoordinatorApproved)
+			.toList();
 	}
 
 	@Transactional(readOnly = true)
@@ -37,6 +39,7 @@ public class NotificationRecipientService {
 			return List.of();
 		}
 		return userRepo.findByRoleAndActiveTrueOrderByNameAsc(Role.COORDINATOR).stream()
+			.filter(User::isCoordinatorApproved)
 			.filter(coordinator -> CoordinatorAreaSupport.hasAreaAccess(coordinator, area))
 			.toList();
 	}

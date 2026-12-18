@@ -3,6 +3,7 @@ package com.relieflink.dto;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.relieflink.models.CoordinatorApprovalStatus;
 import com.relieflink.models.Role;
 import com.relieflink.models.VerificationStatus;
 
@@ -23,6 +24,10 @@ public class AdminUserDetailsDTO {
 	private Role role;
 	private boolean active;
 	private List<String> assignedAreas;
+	private CoordinatorApprovalStatus approvalStatus;
+	private String preferredServiceArea;
+	private String approvalRemarks;
+	private LocalDateTime reviewedAt;
 	private Long organizationId;
 	private String organizationName;
 	private VerificationStatus organizationVerificationStatus;

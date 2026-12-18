@@ -148,14 +148,14 @@ class FinalIntegrationAndConcurrencyTest {
 	@Test
 	void completeModule12DemonstrationWorkflowRunsEndToEndWithAccurateAccountingDashboardsReportsNotificationsAndAudit()
 			throws Exception {
-		// Step 1: Register partner and volunteer via public endpoints, verify coordinator blocked publicly
+		// Step 1: Register partner and volunteer via public endpoints, verify admin blocked publicly
 		mockMvc.perform(post("/api/auth/register")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(Map.of(
 					"name", "Rogue Admin",
 					"email", "rogue@relieflink.org",
 					"password", "StrongPass123!",
-					"role", "COORDINATOR"
+					"role", "ADMIN"
 				))))
 			.andExpect(status().isForbidden());
 

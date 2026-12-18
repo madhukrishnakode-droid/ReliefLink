@@ -3,6 +3,8 @@ package com.relieflink.dto;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.relieflink.models.CoordinatorApprovalStatus;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -18,6 +20,11 @@ public class AdminCoordinatorDTO {
 	private String name;
 	private String email;
 	private boolean active;
+	private CoordinatorApprovalStatus approvalStatus;
+	private String preferredServiceArea;
+	private String approvalRemarks;
+	private LocalDateTime reviewedAt;
+	private String reviewedByName;
 	private List<String> assignedAreas;
 	private long needsCreatedCount;
 	private long activeNeedsCount;

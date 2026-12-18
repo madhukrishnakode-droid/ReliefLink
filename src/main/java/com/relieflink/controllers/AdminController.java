@@ -19,9 +19,12 @@ import com.relieflink.dto.AdminCoordinatorDTO;
 import com.relieflink.dto.AdminDashboardDTO;
 import com.relieflink.dto.AdminUserDTO;
 import com.relieflink.dto.AdminUserDetailsDTO;
+import com.relieflink.dto.ApproveCoordinatorRequest;
 import com.relieflink.dto.CreateCoordinatorRequest;
 import com.relieflink.dto.PagedResponse;
+import com.relieflink.dto.RejectCoordinatorRequest;
 import com.relieflink.dto.UpdateCoordinatorAreasRequest;
+import com.relieflink.models.CoordinatorApprovalStatus;
 import com.relieflink.models.Role;
 import com.relieflink.services.AdminDashboardService;
 import com.relieflink.services.AdminUserService;
@@ -80,11 +83,12 @@ public class AdminController {
 			@RequestParam(required = false) String area,
 			@RequestParam(required = false) Boolean active,
 			@RequestParam(defaultValue = "false") boolean unassignedOnly,
+			@RequestParam(required = false) CoordinatorApprovalStatus approvalStatus,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size,
 			@RequestParam(defaultValue = "createdAt,desc") String sort) {
 		return ResponseEntity.ok(
-			adminUserService.getCoordinators(search, area, active, unassignedOnly, page, size, sort)
+			adminUserService.getCoordinators(search, area, active, unassignedOnly, approvalStatus, page, size, sort)
 		);
 	}
 
@@ -94,6 +98,26 @@ public class AdminController {
 			@Valid @RequestBody CreateCoordinatorRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED)
 			.body(adminUserService.createCoordinator(authentication.getName(), request));
+	}
+
+	@PatchMapping("/coordinators/{id}/approve")
+	public ResponseEntity<AdminCoordinatorDTO> approveCoordinator(
+			@PathVariable Long id,
+			Authentication authentication,
+			@Valid @RequestBody(required = false) ApproveCoordinatorRequest request) {
+		return ResponseEntity.ok(
+			adminUserService.approveCoordinator(id, authentication.getName(), request)
+		);
+	}
+
+	@PatchMapping("/coordinators/{id}/reject")
+	public ResponseEntity<AdminCoordinatorDTO> rejectCoordinator(
+			@PathVariable Long id,
+			Authentication authentication,
+			@Valid @RequestBody RejectCoordinatorRequest request) {
+		return ResponseEntity.ok(
+			adminUserService.rejectCoordinator(id, authentication.getName(), request)
+		);
 	}
 
 	@PutMapping("/coordinators/{id}/areas")

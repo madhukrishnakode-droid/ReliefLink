@@ -103,7 +103,7 @@ class AdminAndRoleSeparationIntegrationTest {
 
 	@Test
 	void roleSeparationBlocksPublicPrivilegeEscalationAndSeparatesAdminFromCoordinator() throws Exception {
-		// Public registration blocks ADMIN and COORDINATOR
+		// Public registration blocks ADMIN; COORDINATOR requires preferredServiceArea
 		mockMvc.perform(post("/api/auth/register")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(Map.of(
@@ -117,12 +117,12 @@ class AdminAndRoleSeparationIntegrationTest {
 		mockMvc.perform(post("/api/auth/register")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(Map.of(
-					"name", "Public Coord",
-					"email", "pub.coord@relieflink.org",
+					"name", "Public Coord Missing Area",
+					"email", "pub.coord.noarea@relieflink.org",
 					"password", "StrongPass123!",
 					"role", "COORDINATOR"
 				))))
-			.andExpect(status().isForbidden());
+			.andExpect(status().isBadRequest());
 
 		// Admin creates Field Coordinator with North Zone area
 		MvcResult coordRes = mockMvc.perform(post("/api/admin/coordinators")
@@ -433,6 +433,160 @@ class AdminAndRoleSeparationIntegrationTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.totalRegisteredNeeds").value(1));
 		assertThat(northCoord.getId()).isNotNull();
+	}
+
+	@Test
+	void coordinatorPublicRegistrationApprovalRejectionResubmissionAndOperationalLockWork() throws Exception {
+		// 1. Register Field Coordinator with preferred service area -> PENDING, empty authorized areas
+		long applicantId = readId(mockMvc.perform(post("/api/auth/register")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(Map.of(
+					"name", "Maya Applicant",
+					"email", "maya.pending@relieflink.org",
+					"password", "CoordPass123!",
+					"role", "COORDINATOR",
+					"preferredServiceArea", "East Harbor"
+				))))
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.role").value("COORDINATOR"))
+			.andExpect(jsonPath("$.approvalStatus").value("PENDING"))
+			.andExpect(jsonPath("$.preferredServiceArea").value("East Harbor"))
+			.andExpect(jsonPath("$.assignedAreas").isEmpty())
+			.andReturn());
+
+		// Admin receives notification & sees pending coordinator on dashboard/tab
+		mockMvc.perform(get("/api/notifications").header("Authorization", "Bearer " + adminToken))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content[*].type", hasItem("COORDINATOR_REGISTERED")));
+		mockMvc.perform(get("/api/admin/coordinators")
+				.header("Authorization", "Bearer " + adminToken)
+				.param("approvalStatus", "PENDING"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.totalElements").value(1))
+			.andExpect(jsonPath("$.content[0].preferredServiceArea").value("East Harbor"));
+		mockMvc.perform(get("/api/admin/dashboard").header("Authorization", "Bearer " + adminToken))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.pendingCoordinators").value(1));
+
+		// 2. Pending coordinator can sign in & read registration status, but operational APIs return 403
+		String pendingToken = login("maya.pending@relieflink.org", "CoordPass123!");
+		mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + pendingToken))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.approvalStatus").value("PENDING"))
+			.andExpect(jsonPath("$.preferredServiceArea").value("East Harbor"));
+		mockMvc.perform(get("/api/coordinator/registration/status").header("Authorization", "Bearer " + pendingToken))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.approvalStatus").value("PENDING"));
+		mockMvc.perform(get("/api/coordinator/dashboard").header("Authorization", "Bearer " + pendingToken))
+			.andExpect(status().isForbidden());
+		mockMvc.perform(get("/api/coordinator/needs").header("Authorization", "Bearer " + pendingToken))
+			.andExpect(status().isForbidden());
+		mockMvc.perform(get("/api/coordinator/access").header("Authorization", "Bearer " + pendingToken))
+			.andExpect(status().isForbidden());
+		mockMvc.perform(get("/api/reports/overview").header("Authorization", "Bearer " + pendingToken))
+			.andExpect(status().isForbidden());
+		mockMvc.perform(get("/api/admin/users").header("Authorization", "Bearer " + pendingToken))
+			.andExpect(status().isForbidden());
+
+		// 3. Admin rejects registration with required reason -> coordinator sees reason and remains blocked
+		mockMvc.perform(patch("/api/admin/coordinators/" + applicantId + "/reject")
+				.header("Authorization", "Bearer " + adminToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"reason\":\"   \"}"))
+			.andExpect(status().isBadRequest());
+		mockMvc.perform(patch("/api/admin/coordinators/" + applicantId + "/reject")
+				.header("Authorization", "Bearer " + adminToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"reason\":\"Missing regional endorsement\"}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.approvalStatus").value("REJECTED"))
+			.andExpect(jsonPath("$.approvalRemarks").value("Missing regional endorsement"));
+
+		mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + pendingToken))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.approvalStatus").value("REJECTED"))
+			.andExpect(jsonPath("$.approvalRemarks").value("Missing regional endorsement"));
+		mockMvc.perform(get("/api/coordinator/dashboard").header("Authorization", "Bearer " + pendingToken))
+			.andExpect(status().isForbidden());
+		mockMvc.perform(put("/api/admin/coordinators/" + applicantId + "/areas")
+				.header("Authorization", "Bearer " + adminToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"assignedAreas\":[\"East Harbor\"]}"))
+			.andExpect(status().isConflict());
+
+		// 4. Rejected coordinator updates & resubmits -> returns to PENDING and notifies Admin
+		mockMvc.perform(post("/api/coordinator/registration/resubmit")
+				.header("Authorization", "Bearer " + pendingToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\":\"Maya Harbor Lead\",\"preferredServiceArea\":\"Harbor Zone\"}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.name").value("Maya Harbor Lead"))
+			.andExpect(jsonPath("$.approvalStatus").value("PENDING"))
+			.andExpect(jsonPath("$.preferredServiceArea").value("Harbor Zone"));
+
+		mockMvc.perform(get("/api/notifications").header("Authorization", "Bearer " + adminToken))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content[*].type", hasItem("COORDINATOR_RESUBMITTED")));
+
+		// 5. Admin approves registration WITHOUT auto-authorizing preferred area; then assigns Harbor Zone
+		mockMvc.perform(patch("/api/admin/coordinators/" + applicantId + "/approve")
+				.header("Authorization", "Bearer " + adminToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"remarks\":\"Endorsed\"}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.approvalStatus").value("APPROVED"))
+			.andExpect(jsonPath("$.assignedAreas").isEmpty());
+
+		mockMvc.perform(get("/api/coordinator/dashboard").header("Authorization", "Bearer " + pendingToken))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.areasAssigned").value(false));
+
+		mockMvc.perform(put("/api/admin/coordinators/" + applicantId + "/areas")
+				.header("Authorization", "Bearer " + adminToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"assignedAreas\":[\"Harbor Zone\"]}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.assignedAreas[0]").value("Harbor Zone"));
+
+		String future = LocalDateTime.now().plusDays(3).withNano(0).format(ISO);
+		mockMvc.perform(post("/api/coordinator/needs")
+				.header("Authorization", "Bearer " + pendingToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(Map.of(
+					"category", "WATER",
+					"quantity", 25,
+					"unit", "LITRE",
+					"urgency", "HIGH",
+					"area", "Harbor Zone",
+					"householdSizeBand", "1-2",
+					"validUntil", future
+				))))
+			.andExpect(status().isCreated());
+		mockMvc.perform(post("/api/coordinator/needs")
+				.header("Authorization", "Bearer " + pendingToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(Map.of(
+					"category", "WATER",
+					"quantity", 25,
+					"unit", "LITRE",
+					"urgency", "HIGH",
+					"area", "North Zone",
+					"householdSizeBand", "1-2",
+					"validUntil", future
+				))))
+			.andExpect(status().isForbidden());
+
+		// Verify audit history & coordinator notifications recorded
+		mockMvc.perform(get("/api/notifications").header("Authorization", "Bearer " + pendingToken))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content[*].type", hasItem("COORDINATOR_REJECTED")))
+			.andExpect(jsonPath("$.content[*].type", hasItem("COORDINATOR_APPROVED")));
+		mockMvc.perform(get("/api/admin/audit").header("Authorization", "Bearer " + adminToken))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content[*].action", hasItem("COORDINATOR_REGISTERED")))
+			.andExpect(jsonPath("$.content[*].action", hasItem("COORDINATOR_REJECTED")))
+			.andExpect(jsonPath("$.content[*].action", hasItem("COORDINATOR_RESUBMITTED")))
+			.andExpect(jsonPath("$.content[*].action", hasItem("COORDINATOR_APPROVED")));
 	}
 
 	private long readId(MvcResult result) throws Exception {

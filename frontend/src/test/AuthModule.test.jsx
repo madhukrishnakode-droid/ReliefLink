@@ -31,16 +31,30 @@ describe('ReliefLink Authentication & Authorization Frontend', () => {
     });
   });
 
-  it('validates registration form fields and excludes coordinator role', async () => {
+  it('validates registration form fields, supports Field Coordinator preferred area, and excludes admin role', async () => {
     renderWithRouter(['/register']);
 
     const roleSelect = screen.getByLabelText(/account type/i);
-    expect(roleSelect).not.toHaveTextContent(/coordinator/i);
+    expect(roleSelect).toHaveTextContent(/field coordinator/i);
+    expect(roleSelect).toHaveTextContent(/partner organization/i);
+    expect(roleSelect).toHaveTextContent(/volunteer/i);
+    expect(roleSelect).not.toHaveTextContent(/admin/i);
+    expect(screen.queryByLabelText(/preferred service area/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /create account/i }));
     expect(await screen.findByText(/full name is required/i)).toBeInTheDocument();
     expect(screen.getByText(/email address is required/i)).toBeInTheDocument();
     expect(screen.getByText(/password is required/i)).toBeInTheDocument();
+
+    fireEvent.change(roleSelect, { target: { value: 'COORDINATOR' } });
+    expect(screen.getByLabelText(/preferred service area/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+    expect(
+      await screen.findByText(/preferred service area is required for field coordinator registration/i)
+    ).toBeInTheDocument();
+
+    fireEvent.change(roleSelect, { target: { value: 'PARTNER' } });
+    expect(screen.queryByLabelText(/preferred service area/i)).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Partner Rep' } });
     fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'bad-email' } });
@@ -52,6 +66,48 @@ describe('ReliefLink Authentication & Authorization Frontend', () => {
     expect(screen.getByText(/at least 8 characters/i)).toBeInTheDocument();
     expect(screen.getByText(/passwords do not match/i)).toBeInTheDocument();
     expect(authApi.registerUser).not.toHaveBeenCalled();
+  });
+
+  it('submits Field Coordinator registration with preferred service area cleanly', async () => {
+    authApi.registerUser.mockResolvedValue({
+      id: 12,
+      name: 'Maya Field',
+      email: 'maya.coord@example.org',
+      role: 'COORDINATOR',
+      approvalStatus: 'PENDING',
+      preferredServiceArea: 'Harbor Ward'
+    });
+
+    renderWithRouter(['/register']);
+
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Maya Field' } });
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: 'maya.coord@example.org' }
+    });
+    fireEvent.change(screen.getByLabelText(/account type/i), { target: { value: 'COORDINATOR' } });
+    fireEvent.change(screen.getByLabelText(/preferred service area/i), {
+      target: { value: 'Harbor Ward' }
+    });
+    fireEvent.change(screen.getByLabelText(/^password$/i, { selector: 'input' }), {
+      target: { value: 'StrongPass123!' }
+    });
+    fireEvent.change(screen.getByLabelText(/confirm password/i, { selector: 'input' }), {
+      target: { value: 'StrongPass123!' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+
+    await waitFor(() => {
+      expect(authApi.registerUser).toHaveBeenCalledWith({
+        name: 'Maya Field',
+        email: 'maya.coord@example.org',
+        password: 'StrongPass123!',
+        role: 'COORDINATOR',
+        preferredServiceArea: 'Harbor Ward'
+      });
+    });
+
+    expect(await screen.findByText(/sign in to your coordination account/i)).toBeInTheDocument();
+    expect(screen.getByText(/pending administrator approval/i)).toBeInTheDocument();
   });
 
   it('submits registration successfully and redirects to login', async () => {
