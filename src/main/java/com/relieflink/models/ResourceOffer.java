@@ -46,7 +46,9 @@ import lombok.ToString;
 	indexes = {
 		@Index(name = "idx_resource_offers_partner", columnList = "partner_id"),
 		@Index(name = "idx_resource_offers_status", columnList = "status"),
-		@Index(name = "idx_resource_offers_category_area", columnList = "category, area")
+		@Index(name = "idx_resource_offers_category_area", columnList = "category, area"),
+		@Index(name = "idx_resource_offers_available_until", columnList = "available_until"),
+		@Index(name = "idx_resource_offers_resource_name", columnList = "resource_name")
 	}
 )
 public class ResourceOffer {
@@ -103,6 +105,13 @@ public class ResourceOffer {
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 30)
 	private OfferStatus status = OfferStatus.AVAILABLE;
+
+	@Size(max = 1000)
+	@Column(name = "withdrawal_reason", length = 1000)
+	private String withdrawalReason;
+
+	@Column(name = "withdrawn_at")
+	private LocalDateTime withdrawnAt;
 
 	@Version
 	private Long version;

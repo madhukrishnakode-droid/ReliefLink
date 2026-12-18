@@ -27,9 +27,14 @@ export default function Navbar() {
                 Dashboard
               </Link>
               {role === ROLES.PARTNER && (
-                <Link className="btn btn-outline-info btn-sm" to="/partner/organization">
-                  My Organization
-                </Link>
+                <>
+                  <Link className="btn btn-outline-info btn-sm" to="/partner/organization">
+                    My Organization
+                  </Link>
+                  <Link className="btn btn-outline-info btn-sm" to="/partner/offers">
+                    My Resource Offers
+                  </Link>
+                </>
               )}
               {role === ROLES.COORDINATOR && (
                 <>
@@ -38,6 +43,9 @@ export default function Navbar() {
                   </Link>
                   <Link className="btn btn-outline-info btn-sm" to="/coordinator/needs">
                     Community Needs
+                  </Link>
+                  <Link className="btn btn-outline-info btn-sm" to="/coordinator/offers">
+                    Resource Offers
                   </Link>
                 </>
               )}

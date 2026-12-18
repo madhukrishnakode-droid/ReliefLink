@@ -31,9 +31,14 @@ export default function RoleDashboardPlaceholder({ expectedRole }) {
             </div>
             <div className="d-flex flex-wrap gap-2">
               {activeRole === ROLES.PARTNER && (
-                <Link className="btn btn-primary" to="/partner/organization">
-                  My Organization
-                </Link>
+                <>
+                  <Link className="btn btn-primary" to="/partner/organization">
+                    My Organization
+                  </Link>
+                  <Link className="btn btn-outline-primary" to="/partner/offers">
+                    My Resource Offers
+                  </Link>
+                </>
               )}
               {activeRole === ROLES.COORDINATOR && (
                 <>
@@ -42,6 +47,9 @@ export default function RoleDashboardPlaceholder({ expectedRole }) {
                   </Link>
                   <Link className="btn btn-outline-primary" to="/coordinator/needs">
                     Community Needs
+                  </Link>
+                  <Link className="btn btn-outline-primary" to="/coordinator/offers">
+                    Resource Offers
                   </Link>
                 </>
               )}
