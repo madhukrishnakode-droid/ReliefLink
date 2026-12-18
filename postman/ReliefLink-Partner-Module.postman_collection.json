@@ -1,0 +1,225 @@
+{
+  "info": {
+    "name": "ReliefLink - Partner Organization Module",
+    "description": "Postman collection covering Partner Registration, JWT Authentication, Reviewer Verification, Partner Profile & Dashboard, Resource Offer CRUD/Search/Pagination, and Coordinator Catalogue.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "partnerToken", "value": "" },
+    { "key": "reviewerToken", "value": "" },
+    { "key": "partnerId", "value": "1" },
+    { "key": "offerId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "1. Partner Registration (POST /api/partners)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  if (data.id) pm.environment.set('partnerId', String(data.id));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Hope Relief Foundation\",\n  \"type\": \"NGO\",\n  \"contactPerson\": \"Asha Nair\",\n  \"phone\": \"9876543210\",\n  \"serviceArea\": \"Coastal District North\",\n  \"email\": \"asha@hoperelief.example\",\n  \"password\": \"<replace-with-strong-password>\",\n  \"registrationNumber\": \"NGO-REG-2026-101\",\n  \"description\": \"Community food and clean water relief provider\"\n}"
+        },
+        "url": "{{baseUrl}}/api/partners"
+      }
+    },
+    {
+      "name": "2. Partner Login (POST /api/auth/login)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  if (data.accessToken) pm.environment.set('partnerToken', data.accessToken);",
+              "  if (data.partnerId) pm.environment.set('partnerId', String(data.partnerId));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"asha@hoperelief.example\",\n  \"password\": \"<replace-with-partner-password>\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "3. Reviewer Login (POST /api/auth/login)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  if (data.accessToken) pm.environment.set('reviewerToken', data.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"<REVIEWER_EMAIL>\",\n  \"password\": \"<REVIEWER_PASSWORD>\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "4. Reviewer List Pending Partners (GET /api/partners)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{reviewerToken}}" }],
+        "url": "{{baseUrl}}/api/partners?status=PENDING"
+      }
+    },
+    {
+      "name": "5. Verify Partner (PATCH /api/partners/{{partnerId}}/verification)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{reviewerToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"verificationStatus\": \"VERIFIED\",\n  \"reason\": \"Registration documents verified\"\n}"
+        },
+        "url": "{{baseUrl}}/api/partners/{{partnerId}}/verification"
+      }
+    },
+    {
+      "name": "6. Get Partner Profile (GET /api/partners/me)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{partnerToken}}" }],
+        "url": "{{baseUrl}}/api/partners/me"
+      }
+    },
+    {
+      "name": "7. Update Partner Profile (PATCH /api/partners/me)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{partnerToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"9876543211\",\n  \"serviceArea\": \"Coastal District North & East\"\n}"
+        },
+        "url": "{{baseUrl}}/api/partners/me"
+      }
+    },
+    {
+      "name": "8. Get Verification Status (GET /api/partners/me/verification)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{partnerToken}}" }],
+        "url": "{{baseUrl}}/api/partners/me/verification"
+      }
+    },
+    {
+      "name": "9. Create Resource Offer (POST /api/offers)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  if (data.id) pm.environment.set('offerId', String(data.id));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{partnerToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"category\": \"FOOD\",\n  \"title\": \"Dry Ration Kits\",\n  \"description\": \"Sealed 10kg family ration packs\",\n  \"quantity\": 100,\n  \"unit\": \"kits\",\n  \"area\": \"Coastal District North\",\n  \"availableFrom\": \"2026-12-18T10:00:00\",\n  \"availableUntil\": \"2026-12-28T18:00:00\"\n}"
+        },
+        "url": "{{baseUrl}}/api/offers"
+      }
+    },
+    {
+      "name": "10. List & Search My Offers (GET /api/offers/me)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{partnerToken}}" }],
+        "url": "{{baseUrl}}/api/offers/me?category=FOOD&status=AVAILABLE&page=0&size=10&sortBy=createdAt&sortDir=desc"
+      }
+    },
+    {
+      "name": "11. Get Offer By ID (GET /api/offers/{{offerId}})",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{partnerToken}}" }],
+        "url": "{{baseUrl}}/api/offers/{{offerId}}"
+      }
+    },
+    {
+      "name": "12. Update Offer Quantity (PATCH /api/offers/{{offerId}}/quantity)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{partnerToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"quantity\": 150\n}"
+        },
+        "url": "{{baseUrl}}/api/offers/{{offerId}}/quantity"
+      }
+    },
+    {
+      "name": "13. Cancel Offer (PATCH /api/offers/{{offerId}}/cancel)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Authorization", "value": "Bearer {{partnerToken}}" }],
+        "url": "{{baseUrl}}/api/offers/{{offerId}}/cancel"
+      }
+    },
+    {
+      "name": "14. Partner Dashboard (GET /api/partners/me/dashboard)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{partnerToken}}" }],
+        "url": "{{baseUrl}}/api/partners/me/dashboard"
+      }
+    }
+  ]
+}

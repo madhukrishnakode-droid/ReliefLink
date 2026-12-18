@@ -1,17 +1,20 @@
 package com.sample.reliefLink.partner.dto;
 
-
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.Setter;
 
+@Getter
+@Setter
 public class PartnerUpdateDTO {
 
-    @Size(min = 1, max = 150)
-    @Pattern(regexp = ".*\\S.*")
+    @Size(min = 2, max = 150, message = "Organization name must be between 2 and 150 characters")
+    @Pattern(regexp = ".*\\S.*", message = "Organization name cannot be blank")
     private String name;
 
-    @Size(min = 1, max = 100)
-    @Pattern(regexp = ".*\\S.*")
+    @Size(min = 2, max = 100, message = "Contact person must be between 2 and 100 characters")
+    @Pattern(regexp = ".*\\S.*", message = "Contact person cannot be blank")
     private String contactPerson;
 
     @Pattern(
@@ -20,39 +23,22 @@ public class PartnerUpdateDTO {
     )
     private String phone;
 
-    @Size(min = 1, max = 150)
-    @Pattern(regexp = ".*\\S.*")
+    @Size(min = 2, max = 150, message = "Service area must be between 2 and 150 characters")
+    @Pattern(regexp = ".*\\S.*", message = "Service area cannot be blank")
     private String serviceArea;
 
-    public String getName() {
-        return name;
-    }
+    @Size(max = 100, message = "Registration number must not exceed 100 characters")
+    private String registrationNumber;
 
-    public void setName(String name) {
-        this.name = name;
-    }
+    @Size(max = 1000, message = "Description must not exceed 1000 characters")
+    private String description;
 
-    public String getContactPerson() {
-        return contactPerson;
-    }
+    @Size(max = 255, message = "Website must not exceed 255 characters")
+    private String website;
 
-    public void setContactPerson(String contactPerson) {
-        this.contactPerson = contactPerson;
-    }
+    @Size(max = 500, message = "Verification document reference must not exceed 500 characters")
+    private String verificationDocumentRef;
 
-    public String getPhone() {
-        return phone;
-    }
-
-    public void setPhone(String phone) {
-        this.phone = phone;
-    }
-
-    public String getServiceArea() {
-        return serviceArea;
-    }
-
-    public void setServiceArea(String serviceArea) {
-        this.serviceArea = serviceArea;
-    }
+    @Size(max = 120, message = "Certificate number must not exceed 120 characters")
+    private String certificateNumber;
 }

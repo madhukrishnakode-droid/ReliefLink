@@ -2,5 +2,6 @@ package com.sample.reliefLink.auth;
 
 public enum Role {
     PARTNER,
-    REVIEWER
+    REVIEWER,
+    COORDINATOR
 }

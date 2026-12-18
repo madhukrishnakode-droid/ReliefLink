@@ -49,6 +49,7 @@ public class AuthService {
 
         return new AuthResponse(
                 jwtService.generateToken(user),
+                user.getName(),
                 user.getEmail(),
                 user.getRole(),
                 user.getPartnerId());
@@ -57,6 +58,7 @@ public class AuthService {
     public AuthResponse me(AppUser user) {
         return new AuthResponse(
                 null,
+                user.getName(),
                 user.getEmail(),
                 user.getRole(),
                 user.getPartnerId());
