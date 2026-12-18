@@ -1,12 +1,46 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import HomePage from '../pages/HomePage';
+import Login from '../pages/auth/Login';
+import Register from '../pages/auth/Register';
+import Unauthorized from '../pages/auth/Unauthorized';
+import RoleDashboardPlaceholder from '../pages/dashboards/RoleDashboardPlaceholder';
+import { ROLES } from '../utils/constants';
+import ProtectedRoute from './ProtectedRoute';
+import RoleBasedRoute from './RoleBasedRoute';
 
 export default function AppRoutes() {
   return (
     <MainLayout>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/unauthorized" element={<Unauthorized />} />
+
+        <Route element={<ProtectedRoute />}>
+          <Route element={<RoleBasedRoute allowedRoles={[ROLES.COORDINATOR]} />}>
+            <Route
+              path="/coordinator/dashboard"
+              element={<RoleDashboardPlaceholder expectedRole={ROLES.COORDINATOR} />}
+            />
+          </Route>
+
+          <Route element={<RoleBasedRoute allowedRoles={[ROLES.PARTNER]} />}>
+            <Route
+              path="/partner/dashboard"
+              element={<RoleDashboardPlaceholder expectedRole={ROLES.PARTNER} />}
+            />
+          </Route>
+
+          <Route element={<RoleBasedRoute allowedRoles={[ROLES.VOLUNTEER]} />}>
+            <Route
+              path="/volunteer/dashboard"
+              element={<RoleDashboardPlaceholder expectedRole={ROLES.VOLUNTEER} />}
+            />
+          </Route>
+        </Route>
+
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </MainLayout>

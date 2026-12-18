@@ -1,7 +1,19 @@
 export const APP_NAME = 'ReliefLink';
 
+export const TOKEN_STORAGE_KEY = 'relieflink_token';
+
 export const ROLES = {
   COORDINATOR: 'COORDINATOR',
   PARTNER: 'PARTNER',
   VOLUNTEER: 'VOLUNTEER'
 };
+
+export const ROLE_DASHBOARD_PATHS = {
+  [ROLES.COORDINATOR]: '/coordinator/dashboard',
+  [ROLES.PARTNER]: '/partner/dashboard',
+  [ROLES.VOLUNTEER]: '/volunteer/dashboard'
+};
+
+export function getDashboardPathForRole(role) {
+  return ROLE_DASHBOARD_PATHS[role] || '/';
+}

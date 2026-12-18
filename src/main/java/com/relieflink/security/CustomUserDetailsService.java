@@ -1,6 +1,7 @@
 package com.relieflink.security;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -20,8 +21,9 @@ public class CustomUserDetailsService implements UserDetailsService {
 
 	@Override
 	public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-		User user = userRepo.findByEmail(email)
-			.orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
+		String normalizedEmail = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+		User user = userRepo.findByEmail(normalizedEmail)
+			.orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + normalizedEmail));
 
 		return org.springframework.security.core.userdetails.User.builder()
 			.username(user.getEmail())

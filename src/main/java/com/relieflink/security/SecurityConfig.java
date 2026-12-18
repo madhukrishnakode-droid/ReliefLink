@@ -44,7 +44,12 @@ public class SecurityConfig {
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-				.requestMatchers("/api/health", "/api/auth/**").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+				.requestMatchers("/api/coordinator/**", "/api/reports/**").hasRole("COORDINATOR")
+				.requestMatchers("/api/partner/**").hasRole("PARTNER")
+				.requestMatchers("/api/volunteer/**").hasRole("VOLUNTEER")
+				.requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/notifications").authenticated()
 				.anyRequest().authenticated()
 			)
 			.exceptionHandling(exceptions -> exceptions

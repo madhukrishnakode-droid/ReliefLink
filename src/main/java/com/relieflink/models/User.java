@@ -3,6 +3,7 @@ package com.relieflink.models;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -19,6 +20,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.Email;
@@ -101,4 +104,15 @@ public class User {
 	@ToString.Exclude
 	@OneToMany(mappedBy = "actor")
 	private List<AuditEvent> auditEvents = new ArrayList<>();
+
+	@PrePersist
+	@PreUpdate
+	public void normalizeFields() {
+		if (email != null) {
+			email = email.trim().toLowerCase(Locale.ROOT);
+		}
+		if (name != null) {
+			name = name.trim();
+		}
+	}
 }

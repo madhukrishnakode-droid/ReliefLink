@@ -38,6 +38,10 @@ public class JwtService {
 		return generateToken(Map.of(), userDetails);
 	}
 
+	public long getExpirationSeconds() {
+		return jwtExpirationMs / 1000L;
+	}
+
 	public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {
 		Date now = new Date();
 		Date expiry = new Date(now.getTime() + jwtExpirationMs);

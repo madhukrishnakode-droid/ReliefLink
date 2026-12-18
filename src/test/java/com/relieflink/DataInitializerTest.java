@@ -1,0 +1,75 @@
+package com.relieflink;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.relieflink.config.DataInitializer;
+import com.relieflink.models.Role;
+import com.relieflink.models.User;
+import com.relieflink.repos.PartnerRepo;
+import com.relieflink.repos.UserRepo;
+
+@SpringBootTest
+@ActiveProfiles("test")
+class DataInitializerTest {
+
+	@Autowired
+	private UserRepo userRepo;
+
+	@Autowired
+	private PartnerRepo partnerRepo;
+
+	@Autowired
+	private PasswordEncoder passwordEncoder;
+
+	private DataInitializer initializer;
+
+	@BeforeEach
+	void setUp() {
+		partnerRepo.deleteAll();
+		userRepo.deleteAll();
+
+		initializer = new DataInitializer();
+		ReflectionTestUtils.setField(initializer, "userRepo", userRepo);
+		ReflectionTestUtils.setField(initializer, "passwordEncoder", passwordEncoder);
+	}
+
+	@Test
+	void provisionsCoordinatorWhenConfiguredAndDoesNotOverwriteExisting() {
+		ReflectionTestUtils.setField(initializer, "coordinatorName", "Lead Coordinator");
+		ReflectionTestUtils.setField(initializer, "coordinatorEmail", "Seed.Coord@ReliefLink.org");
+		ReflectionTestUtils.setField(initializer, "coordinatorPassword", "SeedPass123!");
+
+		initializer.run();
+
+		User created = userRepo.findByEmail("seed.coord@relieflink.org").orElseThrow();
+		assertThat(created.getRole()).isEqualTo(Role.COORDINATOR);
+		assertThat(created.getName()).isEqualTo("Lead Coordinator");
+		assertThat(passwordEncoder.matches("SeedPass123!", created.getPasswordHash())).isTrue();
+
+		String originalHash = created.getPasswordHash();
+		ReflectionTestUtils.setField(initializer, "coordinatorPassword", "DifferentPass999!");
+		initializer.run();
+
+		User preserved = userRepo.findByEmail("seed.coord@relieflink.org").orElseThrow();
+		assertThat(userRepo.count()).isEqualTo(1);
+		assertThat(preserved.getPasswordHash()).isEqualTo(originalHash);
+	}
+
+	@Test
+	void skipsProvisioningWhenCredentialsAreBlank() {
+		ReflectionTestUtils.setField(initializer, "coordinatorEmail", "");
+		ReflectionTestUtils.setField(initializer, "coordinatorPassword", "");
+
+		initializer.run();
+
+		assertThat(userRepo.count()).isZero();
+	}
+}
