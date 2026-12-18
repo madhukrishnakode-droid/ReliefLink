@@ -56,7 +56,18 @@ export default function Navbar() {
                   <Link className="btn btn-outline-info btn-sm" to="/coordinator/allocations">
                     Allocations
                   </Link>
+                  <Link className="btn btn-outline-info btn-sm" to="/coordinator/dispatch">
+                    Dispatch Management
+                  </Link>
+                  <Link className="btn btn-outline-info btn-sm" to="/coordinator/volunteers">
+                    Volunteers
+                  </Link>
                 </>
+              )}
+              {role === ROLES.VOLUNTEER && (
+                <Link className="btn btn-outline-info btn-sm" to="/volunteer/tasks">
+                  My Tasks
+                </Link>
               )}
               <button type="button" className="btn btn-danger btn-sm" onClick={handleLogout}>
                 Logout

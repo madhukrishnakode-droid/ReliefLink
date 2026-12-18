@@ -59,6 +59,9 @@ public class AllocationDetailsDTO {
 	private boolean hasDispatchTask;
 	private Long dispatchTaskId;
 	private String dispatchStatus;
+	private LocalDateTime dispatchPlannedPickupAt;
+	private LocalDateTime dispatchPlannedDeliveryAt;
+	private String dispatchRemarks;
 
 	private Long createdById;
 	private String createdByName;
@@ -72,4 +75,60 @@ public class AllocationDetailsDTO {
 	private LocalDateTime createdAt;
 	private LocalDateTime updatedAt;
 	private List<AuditEventDTO> auditHistory;
+
+	public AllocationDetailsDTO(
+			Long id,
+			BigDecimal allocatedQty,
+			String unit,
+			AllocationStatus status,
+			boolean crossArea,
+			String requestId,
+			Long needId,
+			String needCategory,
+			UrgencyLevel needUrgency,
+			String needArea,
+			String needHouseholdSizeBand,
+			String needDescription,
+			LocalDateTime needValidUntil,
+			NeedStatus needStatus,
+			QuantitySummaryDTO needQuantities,
+			Long offerId,
+			String resourceName,
+			String offerCategory,
+			String offerArea,
+			String offerDescription,
+			LocalDateTime offerAvailableFrom,
+			LocalDateTime offerAvailableUntil,
+			OfferStatus offerStatus,
+			QuantitySummaryDTO offerQuantities,
+			Long partnerId,
+			String partnerName,
+			VerificationStatus partnerVerificationStatus,
+			String partnerContactPerson,
+			String partnerContactNumber,
+			boolean hasDispatchTask,
+			Long dispatchTaskId,
+			String dispatchStatus,
+			Long createdById,
+			String createdByName,
+			String createdByEmail,
+			Long cancelledById,
+			String cancelledByName,
+			LocalDateTime cancelledAt,
+			String cancellationReason,
+			LocalDateTime createdAt,
+			LocalDateTime updatedAt,
+			List<AuditEventDTO> auditHistory) {
+		this(
+			id, allocatedQty, unit, status, crossArea, requestId,
+			needId, needCategory, needUrgency, needArea, needHouseholdSizeBand, needDescription,
+			needValidUntil, needStatus, needQuantities,
+			offerId, resourceName, offerCategory, offerArea, offerDescription,
+			offerAvailableFrom, offerAvailableUntil, offerStatus, offerQuantities,
+			partnerId, partnerName, partnerVerificationStatus, partnerContactPerson, partnerContactNumber,
+			hasDispatchTask, dispatchTaskId, dispatchStatus, null, null, null,
+			createdById, createdByName, createdByEmail, cancelledById, cancelledByName,
+			cancelledAt, cancellationReason, createdAt, updatedAt, auditHistory
+		);
+	}
 }

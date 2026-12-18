@@ -14,8 +14,12 @@ import CoordinatorOfferDetails from '../pages/coordinator/offers/CoordinatorOffe
 import CoordinatorOffersList from '../pages/coordinator/offers/CoordinatorOffersList';
 import CoordinatorAllocationDetails from '../pages/coordinator/allocations/CoordinatorAllocationDetails';
 import CoordinatorAllocationsList from '../pages/coordinator/allocations/CoordinatorAllocationsList';
+import CoordinatorDispatchCreate from '../pages/coordinator/dispatch/CoordinatorDispatchCreate';
+import CoordinatorDispatchDetails from '../pages/coordinator/dispatch/CoordinatorDispatchDetails';
+import CoordinatorDispatchList from '../pages/coordinator/dispatch/CoordinatorDispatchList';
 import CoordinatorMatchingNeeds from '../pages/coordinator/matching/CoordinatorMatchingNeeds';
 import CoordinatorMatchingOffers from '../pages/coordinator/matching/CoordinatorMatchingOffers';
+import CoordinatorVolunteersList from '../pages/coordinator/volunteers/CoordinatorVolunteersList';
 import RoleDashboardPlaceholder from '../pages/dashboards/RoleDashboardPlaceholder';
 import PartnerOrganizationProfile from '../pages/partner/PartnerOrganizationProfile';
 import PartnerOrganizationRegister from '../pages/partner/PartnerOrganizationRegister';
@@ -25,6 +29,8 @@ import PartnerOfferCreate from '../pages/partner/offers/PartnerOfferCreate';
 import PartnerOfferDetails from '../pages/partner/offers/PartnerOfferDetails';
 import PartnerOfferEdit from '../pages/partner/offers/PartnerOfferEdit';
 import PartnerOffersList from '../pages/partner/offers/PartnerOffersList';
+import VolunteerTaskDetails from '../pages/volunteer/VolunteerTaskDetails';
+import VolunteerTasksList from '../pages/volunteer/VolunteerTasksList';
 import { ROLES } from '../utils/constants';
 import ProtectedRoute from './ProtectedRoute';
 import RoleBasedRoute from './RoleBasedRoute';
@@ -56,6 +62,10 @@ export default function AppRoutes() {
             <Route path="/coordinator/matching/:needId" element={<CoordinatorMatchingOffers />} />
             <Route path="/coordinator/allocations" element={<CoordinatorAllocationsList />} />
             <Route path="/coordinator/allocations/:id" element={<CoordinatorAllocationDetails />} />
+            <Route path="/coordinator/dispatch" element={<CoordinatorDispatchList />} />
+            <Route path="/coordinator/dispatch/create" element={<CoordinatorDispatchCreate />} />
+            <Route path="/coordinator/dispatch/:id" element={<CoordinatorDispatchDetails />} />
+            <Route path="/coordinator/volunteers" element={<CoordinatorVolunteersList />} />
           </Route>
 
           <Route element={<RoleBasedRoute allowedRoles={[ROLES.PARTNER]} />}>
@@ -81,6 +91,8 @@ export default function AppRoutes() {
               path="/volunteer/dashboard"
               element={<RoleDashboardPlaceholder expectedRole={ROLES.VOLUNTEER} />}
             />
+            <Route path="/volunteer/tasks" element={<VolunteerTasksList />} />
+            <Route path="/volunteer/tasks/:id" element={<VolunteerTaskDetails />} />
           </Route>
         </Route>
 

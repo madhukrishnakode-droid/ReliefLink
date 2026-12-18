@@ -32,6 +32,7 @@ import com.relieflink.exceptions.UnprocessableEntityException;
 import com.relieflink.models.AidNeed;
 import com.relieflink.models.Allocation;
 import com.relieflink.models.AllocationStatus;
+import com.relieflink.models.DispatchStatus;
 import com.relieflink.models.DispatchTask;
 import com.relieflink.models.MeasurementUnit;
 import com.relieflink.models.NeedStatus;
@@ -290,9 +291,10 @@ public class AllocationServiceImpl implements AllocationService {
 				+ allocation.getStatus().name() + "."
 			);
 		}
-		if (allocation.getDispatchTask() != null) {
+		if (allocation.getDispatchTask() != null
+				&& allocation.getDispatchTask().getStatus() != DispatchStatus.CANCELLED) {
 			throw new ConflictException(
-				"Allocation #" + id + " already has an associated dispatch task and cannot be cancelled here."
+				"Allocation #" + id + " already has an active dispatch task and cannot be cancelled here."
 			);
 		}
 
@@ -530,6 +532,9 @@ public class AllocationServiceImpl implements AllocationService {
 			dispatchTask != null,
 			dispatchTask != null ? dispatchTask.getId() : null,
 			dispatchTask != null ? dispatchTask.getStatus().name() : null,
+			dispatchTask != null ? dispatchTask.getPlannedPickupAt() : null,
+			dispatchTask != null ? (dispatchTask.getPlannedDeliveryAt() != null ? dispatchTask.getPlannedDeliveryAt() : dispatchTask.getPlannedAt()) : null,
+			dispatchTask != null ? dispatchTask.getRemarks() : null,
 			partnerView ? null : (creator != null ? creator.getId() : null),
 			partnerView ? null : (creator != null ? creator.getName() : null),
 			partnerView ? null : (creator != null ? creator.getEmail() : null),

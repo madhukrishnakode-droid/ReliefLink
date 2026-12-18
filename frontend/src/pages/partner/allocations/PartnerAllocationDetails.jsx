@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getPartnerAllocationById } from '../../../api/allocationApi';
 import AllocationStatusBadge from '../../../components/AllocationStatusBadge';
+import DispatchStatusBadge from '../../../components/DispatchStatusBadge';
 import { NeedStatusBadge, UrgencyBadge } from '../../../components/NeedBadges';
 import OfferStatusBadge from '../../../components/OfferStatusBadge';
 import QuantityProgressBar from '../../../components/QuantityProgressBar';
@@ -95,9 +96,34 @@ export default function PartnerAllocationDetails() {
               </div>
               <div className="col-md-4">
                 <div className="text-muted small">Dispatch Status</div>
-                <div>{allocation.hasDispatchTask ? allocation.dispatchStatus : 'Pending Dispatch (Module 7)'}</div>
+                <div>
+                  {allocation.hasDispatchTask ? (
+                    <DispatchStatusBadge status={allocation.dispatchStatus} />
+                  ) : (
+                    'Pending Dispatch Scheduling'
+                  )}
+                </div>
               </div>
             </div>
+
+            {allocation.hasDispatchTask && (
+              <div className="border rounded p-3 bg-light mb-3 small">
+                <div className="fw-semibold mb-1">Handover &amp; Dispatch Schedule (Task #{allocation.dispatchTaskId})</div>
+                <div className="row g-2">
+                  <div className="col-md-6">
+                    <strong>Planned Pickup:</strong> {formatDateTime(allocation.dispatchPlannedPickupAt)}
+                  </div>
+                  <div className="col-md-6">
+                    <strong>Planned Delivery:</strong> {formatDateTime(allocation.dispatchPlannedDeliveryAt)}
+                  </div>
+                  {allocation.dispatchRemarks && (
+                    <div className="col-12">
+                      <strong>Handover Instructions:</strong> {allocation.dispatchRemarks}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {allocation.cancellationReason && (
               <div className="alert alert-secondary mb-0">

@@ -35,6 +35,8 @@ import com.relieflink.models.VerificationStatus;
 import com.relieflink.repos.AidNeedRepo;
 import com.relieflink.repos.AllocationRepo;
 import com.relieflink.repos.AuditEventRepo;
+import com.relieflink.repos.DeliveryProofRepo;
+import com.relieflink.repos.DispatchTaskRepo;
 import com.relieflink.repos.PartnerRepo;
 import com.relieflink.repos.ResourceOfferRepo;
 import com.relieflink.repos.UserRepo;
@@ -56,6 +58,12 @@ class PartnerOrganizationIntegrationTest {
 
 	@Autowired
 	private AuditEventRepo auditEventRepo;
+
+	@Autowired
+	private DeliveryProofRepo deliveryProofRepo;
+
+	@Autowired
+	private DispatchTaskRepo dispatchTaskRepo;
 
 	@Autowired
 	private AllocationRepo allocationRepo;
@@ -81,6 +89,8 @@ class PartnerOrganizationIntegrationTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
+		deliveryProofRepo.deleteAll();
+		dispatchTaskRepo.deleteAll();
 		allocationRepo.deleteAll();
 		aidNeedRepo.deleteAll();
 		resourceOfferRepo.deleteAll();

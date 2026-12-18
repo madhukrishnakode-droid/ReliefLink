@@ -12,13 +12,16 @@ ReliefLink is a full-stack Disaster Resource Coordination platform that connects
 - **Module 4 – Community Needs Management:** Completed
 - **Module 5 – Resource Offer Management:** Completed
 - **Module 6 – Resource Matching and Allocation:** Completed
-  - Centralized `QuantityAccountingService` (`BigDecimal`) distinguishing required/offered totals, active reservations (`RESERVED`, `PROPOSED`, `CONFIRMED`, `DISPATCHED`, or unverified `DELIVERED`), verified delivered quantities (`FULFILLED` or confirmed `DeliveryProof`), remaining allocatable/unfulfilled balances, and derived indicators (`NOT_ALLOCATED`, `PARTIALLY_ALLOCATED`, `FULLY_ALLOCATED`)
-  - Deterministic rule-based `ResourceMatchingService` (exact category & unit matching, same-area priority, full-coverage priority, earliest availability expiry, largest usable quantity; urgency priority `CRITICAL -> LOW` + earliest validity deadline)
-  - Concurrency-safe `AllocationService` using MySQL `PESSIMISTIC_WRITE` locking (`AidNeed` -> `ResourceOffer`), optional `requestId` idempotency, partial/multi-offer/multi-need allocation, `RESERVED -> CANCELLED` with reservation release, automatic `ResourceOffer.status` transitions (`PARTIALLY_ALLOCATED`, `EXHAUSTED`, restored `AVAILABLE`), and transactional audit history (`ALLOCATION_CREATED`, `ALLOCATION_CANCELLED`, `RESERVATION_RELEASED`)
-  - Coordinator & Partner APIs (`/api/coordinator/matching/**`, `/api/coordinator/allocations/**`, `/api/partner/allocations/**`)
-  - React pages (`/coordinator/matching`, `/coordinator/matching/:needId`, `/coordinator/allocations`, `/coordinator/allocations/:id`, `/partner/allocations`, `/partner/allocations/:id`) and `QuantityProgressBar` visualizations
+- **Module 7 – Dispatch and Volunteer Management:** Completed
+  - Extended `DispatchTask` and `DispatchStatus` (`ASSIGNED`, `ACCEPTED`, `DECLINED`, `PICKED_UP`, `DELIVERED`, `CONFIRMED`, `CANCELLED`) while preserving `@OneToOne` allocation uniqueness and `@Version` optimistic locking
+  - Volunteer discovery & real-time workload aggregation from dispatch records (`GET /api/coordinator/volunteers`, `GET /api/coordinator/volunteers/{id}`)
+  - Coordinator dispatch lifecycle with pessimistic lock ordering, schedule validation against offer availability and need deadlines, and volunteer interval overlap prevention (`GET /api/coordinator/dispatch/eligible-allocations`, `POST /api/coordinator/dispatch`, `GET /api/coordinator/dispatch`, `GET /api/coordinator/dispatch/{id}`, `PATCH /api/coordinator/dispatch/{id}/reassign`, `/reschedule`, `/cancel`, `/replan`)
+  - Allocation lifecycle integration (`RESERVED -> DISPATCHED` on dispatch assignment/replan, `DISPATCHED -> RESERVED` on dispatch cancellation without releasing resource reservation)
+  - Volunteer task workspace (`GET /api/volunteer/tasks`, `GET /api/volunteer/tasks/{id}`, `PATCH /api/volunteer/tasks/{id}/accept`, `PATCH /api/volunteer/tasks/{id}/decline`) with ownership enforcement, overdue detection, and audit history
+  - Partner read-only dispatch schedule visibility integrated into `GET /api/partner/allocations/{id}`
+  - React pages (`/coordinator/dispatch`, `/coordinator/dispatch/create`, `/coordinator/dispatch/:id`, `/coordinator/volunteers`, `/volunteer/tasks`, `/volunteer/tasks/:id`) and color-coded status/overdue badges
 
-Upcoming modules (not yet implemented): Dispatch and Volunteer Management (Module 7), Delivery and Verified Fulfilment (Module 8), Role-Based Dashboards (Module 9), Reports and Analytics (Module 10), Notifications and Audit History (Module 11), and Final Integration and Testing (Module 12).
+Upcoming modules (not yet implemented): Delivery and Verified Fulfilment (Module 8), Role-Based Dashboards (Module 9), Reports and Analytics (Module 10), Notifications and Audit History (Module 11), and Final Integration and Testing (Module 12).
 
 ## Technology Stack & Versions
 
@@ -69,7 +72,24 @@ Upcoming modules (not yet implemented): Dispatch and Volunteer Management (Modul
   - `GET /api/coordinator/allocations` & `GET /api/coordinator/allocations/{id}` – Search, filter, inspect allocations and quantity snapshots
   - `PATCH /api/coordinator/allocations/{id}/cancel` – Cancel `RESERVED` allocation, release reservation, restore eligible `OfferStatus`
 - Partner (`ROLE_PARTNER`):
-  - `GET /api/partner/allocations` & `GET /api/partner/allocations/{id}` – Read-only organization-scoped allocation visibility without exposing sensitive beneficiary creator details
+  - `GET /api/partner/allocations` & `GET /api/partner/allocations/{id}` – Read-only organization-scoped allocation visibility & dispatch handover schedule without exposing sensitive beneficiary creator details
+
+### Dispatch & Volunteer Management (Module 7)
+- Coordinator (`ROLE_COORDINATOR`):
+  - `GET /api/coordinator/dispatch/eligible-allocations` – Paginated `RESERVED` allocations ready for dispatch
+  - `GET /api/coordinator/volunteers` & `GET /api/coordinator/volunteers/{id}` – Registered volunteers, workload counts, and active scheduled commitments
+  - `POST /api/coordinator/dispatch` – Assign volunteer, validate pickup/delivery windows & volunteer overlap, transition allocation `RESERVED -> DISPATCHED` (`201 Created`)
+  - `GET /api/coordinator/dispatch` & `GET /api/coordinator/dispatch/{id}` – Filter, sort, detect overdue tasks, inspect details and audit history
+  - `PATCH /api/coordinator/dispatch/{id}/reassign` – Reassign before pickup (`ASSIGNED`/`ACCEPTED`/`DECLINED`), reset acceptance to `ASSIGNED`
+  - `PATCH /api/coordinator/dispatch/{id}/reschedule` – Update pickup/delivery window before pickup; resets `ACCEPTED` to `ASSIGNED` on schedule change
+  - `PATCH /api/coordinator/dispatch/{id}/cancel` – Cancel before pickup (`ASSIGNED`/`ACCEPTED`/`DECLINED`), returning allocation to `RESERVED`
+  - `PATCH /api/coordinator/dispatch/{id}/replan` – Replan a `CANCELLED` dispatch whose allocation remains `RESERVED`
+- Volunteer (`ROLE_VOLUNTEER`):
+  - `GET /api/volunteer/tasks` & `GET /api/volunteer/tasks/{id}` – View assigned tasks and schedules
+  - `PATCH /api/volunteer/tasks/{id}/accept` – Accept an `ASSIGNED` task (`ACCEPTED`)
+  - `PATCH /api/volunteer/tasks/{id}/decline` – Decline an `ASSIGNED` task with required `reason` (`DECLINED`)
+
+**Dependencies Reserved for Module 8:** `PICKED_UP`, `DELIVERED`, and `CONFIRMED` transitions, delivery acknowledgement codes, `DeliveryProof` submission, and verified fulfilment updates will be implemented in Module 8.
 
 ## MySQL Configuration & Environment Variables
 
@@ -86,6 +106,7 @@ If upgrading an existing Module 1 `relieflink` database (where `status` columns 
 ALTER TABLE aid_needs MODIFY COLUMN status VARCHAR(30) NOT NULL;
 ALTER TABLE resource_offers MODIFY COLUMN status VARCHAR(30) NOT NULL;
 ALTER TABLE allocations MODIFY COLUMN status VARCHAR(30) NOT NULL;
+ALTER TABLE dispatch_tasks MODIFY COLUMN status VARCHAR(30) NOT NULL;
 ```
 
 Required environment variables (see [.env.example](.env.example)):

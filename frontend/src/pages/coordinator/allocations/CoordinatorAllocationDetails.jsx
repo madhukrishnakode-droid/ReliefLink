@@ -97,19 +97,37 @@ export default function CoordinatorAllocationDetails() {
           <Link className="btn btn-outline-secondary btn-sm" to="/coordinator/allocations">
             &larr; Back to Allocations
           </Link>
-          {canCancel && (
-            <button
-              type="button"
-              className="btn btn-outline-danger btn-sm"
-              onClick={() => {
-                setCancelReason('');
-                setReasonError('');
-                setCancelOpen(true);
-              }}
-            >
-              Cancel Allocation
-            </button>
-          )}
+          <div className="d-flex gap-2">
+            {allocation.status === 'RESERVED' && (
+              <Link
+                className="btn btn-primary btn-sm"
+                to={`/coordinator/dispatch/create?allocationId=${allocation.id}`}
+              >
+                Create Dispatch
+              </Link>
+            )}
+            {allocation.hasDispatchTask && (
+              <Link
+                className="btn btn-outline-primary btn-sm"
+                to={`/coordinator/dispatch/${allocation.dispatchTaskId}`}
+              >
+                View Dispatch #{allocation.dispatchTaskId}
+              </Link>
+            )}
+            {allocation.status === 'RESERVED' && (!allocation.hasDispatchTask || allocation.dispatchStatus === 'CANCELLED') && (
+              <button
+                type="button"
+                className="btn btn-outline-danger btn-sm"
+                onClick={() => {
+                  setCancelReason('');
+                  setReasonError('');
+                  setCancelOpen(true);
+                }}
+              >
+                Cancel Allocation
+              </button>
+            )}
+          </div>
         </div>
 
         {actionMessage && (
@@ -162,7 +180,7 @@ export default function CoordinatorAllocationDetails() {
                 <div>
                   {allocation.hasDispatchTask
                     ? `${allocation.dispatchStatus} (Task #${allocation.dispatchTaskId})`
-                    : 'Not yet dispatched (Module 7)'}
+                    : 'Not yet dispatched'}
                 </div>
               </div>
             </div>
