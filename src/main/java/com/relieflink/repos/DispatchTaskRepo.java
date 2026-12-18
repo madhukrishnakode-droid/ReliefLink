@@ -186,4 +186,57 @@ public interface DispatchTaskRepo extends JpaRepository<DispatchTask, Long>, Jpa
 		+ "LEFT JOIN FETCH d.deliveryProof dp "
 		+ "ORDER BY COALESCE(d.deliveredAt, d.plannedDeliveryAt, d.plannedAt) DESC, d.id DESC")
 	List<DispatchTask> findAllWithDetailsForReports();
+
+	@Query("SELECT d FROM DispatchTask d "
+		+ "JOIN FETCH d.allocation a "
+		+ "JOIN FETCH a.need n "
+		+ "JOIN FETCH d.volunteer v "
+		+ "WHERE d.status IN :statuses "
+		+ "AND d.plannedPickupAt IS NOT NULL AND d.plannedPickupAt > :now AND d.plannedPickupAt <= :cutoff "
+		+ "ORDER BY d.plannedPickupAt ASC, d.id ASC")
+	List<DispatchTask> findTasksWithUpcomingPickup(
+		@Param("statuses") Collection<DispatchStatus> statuses,
+		@Param("now") LocalDateTime now,
+		@Param("cutoff") LocalDateTime cutoff,
+		Pageable pageable
+	);
+
+	@Query("SELECT d FROM DispatchTask d "
+		+ "JOIN FETCH d.allocation a "
+		+ "JOIN FETCH a.need n "
+		+ "JOIN FETCH d.volunteer v "
+		+ "WHERE d.status IN :statuses "
+		+ "AND COALESCE(d.plannedDeliveryAt, d.plannedAt) > :now "
+		+ "AND COALESCE(d.plannedDeliveryAt, d.plannedAt) <= :cutoff "
+		+ "ORDER BY COALESCE(d.plannedDeliveryAt, d.plannedAt) ASC, d.id ASC")
+	List<DispatchTask> findTasksWithUpcomingDelivery(
+		@Param("statuses") Collection<DispatchStatus> statuses,
+		@Param("now") LocalDateTime now,
+		@Param("cutoff") LocalDateTime cutoff,
+		Pageable pageable
+	);
+
+	@Query("SELECT d FROM DispatchTask d "
+		+ "JOIN FETCH d.allocation a "
+		+ "JOIN FETCH a.need n "
+		+ "LEFT JOIN FETCH d.volunteer v "
+		+ "WHERE d.status IN :activeStatuses AND COALESCE(d.plannedDeliveryAt, d.plannedAt) < :now "
+		+ "ORDER BY COALESCE(d.plannedDeliveryAt, d.plannedAt) ASC, d.id ASC")
+	List<DispatchTask> findOverdueTasksBatch(
+		@Param("activeStatuses") Collection<DispatchStatus> activeStatuses,
+		@Param("now") LocalDateTime now,
+		Pageable pageable
+	);
+
+	@Query("SELECT d FROM DispatchTask d "
+		+ "JOIN FETCH d.allocation a "
+		+ "JOIN FETCH a.need n "
+		+ "LEFT JOIN FETCH d.deliveryProof dp "
+		+ "WHERE d.status = com.relieflink.models.DispatchStatus.DELIVERED "
+		+ "AND d.deliveredAt IS NOT NULL AND d.deliveredAt <= :cutoff "
+		+ "ORDER BY d.deliveredAt ASC, d.id ASC")
+	List<DispatchTask> findVerificationOverdueTasksBatch(
+		@Param("cutoff") LocalDateTime cutoff,
+		Pageable pageable
+	);
 }

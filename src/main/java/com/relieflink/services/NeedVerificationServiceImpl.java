@@ -21,6 +21,8 @@ import com.relieflink.exceptions.ResourceNotFoundException;
 import com.relieflink.models.AidNeed;
 import com.relieflink.models.MeasurementUnit;
 import com.relieflink.models.NeedStatus;
+import com.relieflink.models.NotificationSeverity;
+import com.relieflink.models.NotificationType;
 import com.relieflink.models.Role;
 import com.relieflink.models.User;
 import com.relieflink.repos.AidNeedRepo;
@@ -40,6 +42,12 @@ public class NeedVerificationServiceImpl implements NeedVerificationService {
 
 	@Autowired
 	private AuditService auditService;
+
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private NotificationRecipientService recipientService;
 
 	@Override
 	@Transactional
@@ -81,6 +89,16 @@ public class NeedVerificationServiceImpl implements NeedVerificationService {
 			"NEED_VERIFIED",
 			desc
 		);
+		notificationService.notifyUsers(
+			recipientService.getAllCoordinators(),
+			NotificationType.NEED_VERIFIED,
+			NotificationSeverity.SUCCESS,
+			"Community need verified",
+			"Need #" + saved.getId() + " (" + saved.getCategory() + ", " + saved.getArea() + ") is now OPEN for matching.",
+			NeedValidationSupport.ENTITY_TYPE_NEED,
+			saved.getId(),
+			"NEED_VERIFIED:" + saved.getId()
+		);
 
 		return buildDetailsResponse(saved);
 	}
@@ -115,6 +133,16 @@ public class NeedVerificationServiceImpl implements NeedVerificationService {
 			saved.getId(),
 			"NEED_REJECTED",
 			"Community need #" + saved.getId() + " rejected (REJECTED). Reason: " + reason
+		);
+		notificationService.notifyUsers(
+			recipientService.getAllCoordinators(),
+			NotificationType.NEED_REJECTED,
+			NotificationSeverity.WARNING,
+			"Community need rejected",
+			"Need #" + saved.getId() + " (" + saved.getCategory() + ") was rejected. Reason: " + reason,
+			NeedValidationSupport.ENTITY_TYPE_NEED,
+			saved.getId(),
+			"NEED_REJECTED:" + saved.getId()
 		);
 
 		return buildDetailsResponse(saved);

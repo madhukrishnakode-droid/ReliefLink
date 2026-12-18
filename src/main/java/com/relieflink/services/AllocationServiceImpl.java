@@ -36,6 +36,8 @@ import com.relieflink.models.DispatchStatus;
 import com.relieflink.models.DispatchTask;
 import com.relieflink.models.MeasurementUnit;
 import com.relieflink.models.NeedStatus;
+import com.relieflink.models.NotificationSeverity;
+import com.relieflink.models.NotificationType;
 import com.relieflink.models.OfferStatus;
 import com.relieflink.models.PartnerOrganization;
 import com.relieflink.models.ResourceOffer;
@@ -78,6 +80,12 @@ public class AllocationServiceImpl implements AllocationService {
 
 	@Autowired
 	private AuditService auditService;
+
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private NotificationRecipientService recipientService;
 
 	@Override
 	@Transactional(isolation = Isolation.READ_COMMITTED)
@@ -193,6 +201,32 @@ public class AllocationServiceImpl implements AllocationService {
 				+ " ('" + offer.getResourceName() + "') for Need #" + need.getId()
 				+ " (" + need.getArea() + "). Offer status: " + offer.getStatus().name() + "."
 		);
+		recipientService.resolvePartnerOwner(offer).ifPresent(owner -> {
+			notificationService.notifyUser(
+				owner,
+				NotificationType.ALLOCATION_CREATED,
+				NotificationSeverity.INFO,
+				"New resource allocation created",
+				saved.getAllocatedQty() + " " + offer.getUnit() + " reserved from your offer '"
+					+ offer.getResourceName() + "' for Need #" + need.getId() + " (" + need.getArea() + ").",
+				ENTITY_TYPE_ALLOCATION,
+				saved.getId(),
+				"ALLOCATION_CREATED:" + saved.getId()
+			);
+			if (offer.getStatus() == OfferStatus.EXHAUSTED) {
+				notificationService.notifyUser(
+					owner,
+					NotificationType.OFFER_EXHAUSTED,
+					NotificationSeverity.INFO,
+					"Resource offer fully allocated",
+					"Your resource offer #" + offer.getId() + " ('" + offer.getResourceName()
+						+ "') has no remaining available quantity.",
+					OfferValidationSupport.ENTITY_TYPE_OFFER,
+					offer.getId(),
+					"OFFER_EXHAUSTED:" + offer.getId() + ":" + saved.getId()
+				);
+			}
+		});
 
 		return toAllocationResponse(saved, false);
 	}
@@ -339,6 +373,19 @@ public class AllocationServiceImpl implements AllocationService {
 			"RESERVATION_RELEASED",
 			"Released " + saved.getAllocatedQty() + " " + offer.getUnit() + " back to Offer #" + offer.getId()
 				+ " (status: " + previousOfferStatus.name() + " -> " + offer.getStatus().name() + ")."
+		);
+		recipientService.resolvePartnerOwner(offer).ifPresent(owner ->
+			notificationService.notifyUser(
+				owner,
+				NotificationType.ALLOCATION_CANCELLED,
+				NotificationSeverity.INFO,
+				"Resource allocation cancelled",
+				"Allocation #" + saved.getId() + " (" + saved.getAllocatedQty() + " " + offer.getUnit()
+					+ " from '" + offer.getResourceName() + "') was cancelled and its reservation released.",
+				ENTITY_TYPE_ALLOCATION,
+				saved.getId(),
+				"ALLOCATION_CANCELLED:" + saved.getId()
+			)
 		);
 
 		Allocation refreshed = allocationRepo.findDetailsById(saved.getId()).orElse(saved);

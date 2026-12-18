@@ -136,7 +136,19 @@ Upcoming modules (not yet implemented): Notifications and Audit History (Module 
   - **Delivery Performance:** On-time rate evaluates non-cancelled delivered tasks with a valid deadline (`!deliveredAt.isAfter(plannedDeliveryAt)`), excluding pending verification and cancelled tasks; physical delivery delay (`max(0, deliveredAt - plannedDeliveryAt)`) and verification delay (`confirmedAt - deliveredAt`) reported in hours (latest planned deadline used; schedule diffs preserved in audit logs).
   - **SDG-Aligned Operational Indicators:** Mapped across SDG 1, 2 (`FOOD`), 3 (`HYGIENE`/`MEDICAL_SUPPLIES`), 6 (`WATER`), 12 (offer utilization), and 17 (partner/volunteer participation) with explicit disclaimer (`not official UN SDG measurements`); `householdSizeBand` reports record counts without claiming unique households/lives saved.
 - **CSV Export & Security:** RFC-4180 UTF-8 CSV streaming up to `REPORTS_MAX_EXPORT_ROWS` (`5000`; throws `413` instead of silent truncation), prefix-neutralizes untrusted strings starting with `=`, `+`, `-`, `@`, `\t`, or `\r` while keeping numbers unquoted, omits secrets/hashes/private contacts, and records `REPORT_EXPORTED` `AuditEvent` after successful generation.
-- **Known Limitations & Module 11 Dependencies:** PDF/scheduled email exports remain excluded; centralized notification center and full user-facing audit log browser belong to Module 11.
+
+### Notifications & Audit History (Module 11)
+- **In-App Notification Center (`/api/notifications/**`, `/notifications` UI route):**
+  - Persistent `notifications` table indexed on `(recipient_id, is_read, created_at)`, `(recipient_id, created_at)`, and `(created_at)` with `uk_notif_recipient_event_key(recipient_id, event_key)` enforcing duplicate prevention even under concurrent scheduler runs (`Propagation.REQUIRES_NEW`).
+  - Role-targeted **event-based notifications** within operational `@Transactional` boundaries across Partner (`PARTNER_REGISTERED`, `PARTNER_VERIFIED`, `PARTNER_REJECTED`, `PARTNER_RESUBMITTED`), Community Needs (`NEED_CREATED`, `NEED_VERIFIED`, `NEED_REJECTED`, `NEED_EXPIRED`, `NEED_PARTIALLY_FULFILLED`, `NEED_FULFILLED`), Resource Offers (`OFFER_PUBLISHED`, `OFFER_EXPIRED`, `OFFER_EXHAUSTED`, `OFFER_WITHDRAWN`), Allocations (`ALLOCATION_CREATED`, `ALLOCATION_CANCELLED`), Dispatch (`TASK_ASSIGNED`, `TASK_REASSIGNED`, `TASK_ACCEPTED`, `TASK_DECLINED`, `TASK_CANCELLED`), and Delivery/Verification (`RESOURCE_PICKED_UP`, `DELIVERY_REPORTED`, `DELIVERY_AWAITING_VERIFICATION`, `DELIVERY_EVIDENCE_REJECTED`, `DELIVERY_DISCREPANCY_REPORTED`, `DELIVERY_VERIFIED`).
+  - Scheduled **time-based reminders** (`NotificationScheduler` using injectable `Clock`) generating `NEED_EXPIRING`, `OFFER_EXPIRING`, `PICKUP_REMINDER`, `DELIVERY_REMINDER`, `TASK_OVERDUE` (`CRITICAL` + cooldown window, stopping alerts to previously reassigned volunteers), and `VERIFICATION_OVERDUE`.
+  - Principal-owned endpoints: `GET /api/notifications` (filterable by `read=ALL|UNREAD|READ`, `type`, `severity`, `fromDate`, `toDate` + pagination), `GET /api/notifications/summary`, `GET /api/notifications/unread-count`, `GET /api/notifications/{id}`, `PATCH /api/notifications/{id}/read`, `PATCH /api/notifications/read-all`.
+  - Frontend `NotificationContext` (30s visibility-aware polling, reset on logout/account switch), accessible `NotificationBell` dropdown (unread badge capped at `99+`, top 5 notifications, Mark All as Read, authorized role-safe deep linking), and `NotificationsPage`.
+- **Centralized Audit History (`ROLE_COORDINATOR`, `/api/coordinator/audit/**`, `/coordinator/audit` UI route):**
+  - Extended `audit_events` non-destructively with `actor_name_at_event`, `actor_role_at_event`, `source` (`USER` vs `SYSTEM`), and indexes on `action` / `source` alongside `USER_REGISTERED` registration logging and automated `SYSTEM` expiry tracking.
+  - Strictly immutable read-only endpoints (`GET /api/coordinator/audit` filtering by `actorId`, `actorRole`, `action`, `entityType`, `entityId`, `source`, `fromDate`, `toDate`, `search` with allowlisted sorting & server pagination; `GET /api/coordinator/audit/{id}`; `GET /api/coordinator/audit/export` reusing shared `CsvSupport` formula-injection protection & `REPORTS_MAX_EXPORT_ROWS` limit, recording `AUDIT_EXPORTED` without recursion).
+  - Non-coordinators receive HTTP `403` and unsupported write verbs (`PUT`/`PATCH`/`DELETE`) return `405 Method Not Allowed`.
+- **Known Limitations:** Delivery remains strictly in-app database persistence (no WebSockets, email, SMS, or push notifications); final integration & verification belongs to Module 12.
 
 ## MySQL Configuration & Environment Variables
 
@@ -160,6 +172,7 @@ ALTER TABLE delivery_proofs MODIFY COLUMN acknowledgement_code_hash VARCHAR(255)
 Required environment variables (see [.env.example](.env.example)):
 - `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_EXPIRATION_MS`, `SPRING_PROFILES_ACTIVE`, `CORS_ALLOWED_ORIGINS`
 - `NEED_EXPIRY_CHECK_INTERVAL_MS` (default `60000`), `OFFER_EXPIRY_CHECK_INTERVAL_MS` (default `60000`)
+- `NOTIFICATION_SCHEDULER_ENABLED` (`true`), `NOTIFICATION_SCHEDULER_INTERVAL_MS` (`300000`), `NOTIFICATION_SCHEDULER_BATCH_SIZE` (`100`), `NOTIFICATION_EXPIRY_REMINDER_HOURS` (`24`), `NOTIFICATION_PICKUP_REMINDER_HOURS` (`2`), `NOTIFICATION_DELIVERY_REMINDER_HOURS` (`2`), `NOTIFICATION_VERIFICATION_REMINDER_HOURS` (`24`), `NOTIFICATION_OVERDUE_COOLDOWN_HOURS` (`24`)
 - `APP_UPLOAD_DIR` (default `uploads/delivery-proofs`), `ACK_CODE_EXPIRATION_HOURS` (`24`), `ACK_CODE_MAX_ATTEMPTS` (`5`), `ACK_CODE_REGEN_COOLDOWN_SECONDS` (`30`), `ACK_CODE_MAX_GENERATIONS` (`5`), `REPORTS_MAX_EXPORT_ROWS` (`5000`)
 - `COORDINATOR_NAME`, `COORDINATOR_EMAIL`, `COORDINATOR_PASSWORD` (`dev` profile only)
 - Frontend ([frontend/.env.example](frontend/.env.example)): `VITE_API_BASE_URL`
@@ -167,20 +180,20 @@ Required environment variables (see [.env.example](.env.example)):
 ## Setup, Startup & Testing Instructions
 
 ```powershell
-# Run all 50 backend integration tests (across 11 test classes) against isolated relieflink_test DB
+# Run all 53 backend integration tests (across 12 test classes) against isolated relieflink_test DB
 .\mvnw.cmd clean test
 
 # Start Spring Boot backend
 .\mvnw.cmd spring-boot:run
 
-# Run all 45 frontend tests (across 9 Vitest suites) and production build (inside frontend/)
+# Run all 48 frontend tests (across 10 Vitest suites) and production build (inside frontend/)
 npm install
 npm test
 npm run dev
 npm run build
 ```
 
-## Latest Verified Results (Module 10)
-- **Backend (`.\mvnw.cmd clean test`):** `50 passed, 0 failed, 0 errors, 0 skipped` across 11 test classes (including `ReportsAndAnalyticsIntegrationTest` covering 401/403 authorization, invalid filter rejection, CSV formula injection & `413` limit enforcement, `REPORT_EXPORTED` audit, and 28-step E2E report consistency + dashboard parity).
-- **Frontend (`npm test` + `npm run build`):** `9 test files passed, 45 tests passed` (Vitest/JSDOM); `vite build` succeeded cleanly.
-- **Live Server Latency Sample (`relieflink` MySQL):** Overview `73 ms` cold / `42 ms` warm; Needs `46 ms`, Categories `36 ms`, Areas `38 ms`, Resources `37 ms`, Allocations `48 ms`, Deliveries `31 ms`, Fulfilment `28 ms`, Partners `36 ms`, Volunteers `37 ms`, Trends `44 ms`, Impact `48 ms`, Partner Contributions `30 ms`, Partner Resources `22 ms`.
+## Latest Verified Results (Module 11)
+- **Backend (`.\mvnw.cmd clean test`):** `53 passed, 0 failed, 0 errors, 0 skipped` across 12 test classes (including `NotificationAndAuditIntegrationTest` covering event notifications, recipient isolation, all 6 scheduler reminder types, reassigned-volunteer exclusion, concurrent duplicate prevention, rollback safety, audit filtering/immutability, and CSV formula/row-limit security).
+- **Frontend (`npm test` + `npm run build`):** `10 test files passed, 48 tests passed` (Vitest/JSDOM); `vite build` succeeded cleanly.
+- **Live Server & MySQL Check (`relieflink` MySQL):** Verified `notifications` table + 3 indexes + `uk_notif_recipient_event_key`, `audit_events` extended non-destructively (35 preserved audit rows), `/api/health` UP, `/api/notifications/summary` (`204 ms`), `/api/notifications` (`106 ms`), `/api/coordinator/audit` (`162 ms`), and `/api/coordinator/audit/export` (`196 ms`, `7,502` bytes `text/csv`).

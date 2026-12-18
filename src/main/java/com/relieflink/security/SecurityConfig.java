@@ -50,7 +50,8 @@ public class SecurityConfig {
 				.requestMatchers("/api/partners", "/api/partners/**").hasRole("PARTNER")
 				.requestMatchers("/api/partner/**").hasRole("PARTNER")
 				.requestMatchers("/api/volunteer/**").hasRole("VOLUNTEER")
-				.requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/notifications").authenticated()
+				.requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
+				.requestMatchers("/api/notifications", "/api/notifications/**").authenticated()
 				.anyRequest().authenticated()
 			)
 			.exceptionHandling(exceptions -> exceptions

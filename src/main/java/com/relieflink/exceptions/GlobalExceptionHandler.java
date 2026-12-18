@@ -15,6 +15,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -171,6 +172,18 @@ public class GlobalExceptionHandler {
 			TooManyRequestsException ex,
 			HttpServletRequest request) {
 		return buildErrorResponse(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request.getRequestURI(), null);
+	}
+
+	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+	public ResponseEntity<ApiErrorResponse> handleMethodNotSupported(
+			HttpRequestMethodNotSupportedException ex,
+			HttpServletRequest request) {
+		return buildErrorResponse(
+			HttpStatus.METHOD_NOT_ALLOWED,
+			"HTTP method '" + ex.getMethod() + "' is not supported for this endpoint.",
+			request.getRequestURI(),
+			null
+		);
 	}
 
 	@ExceptionHandler(Exception.class)

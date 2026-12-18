@@ -69,4 +69,12 @@ public interface AidNeedRepo extends JpaRepository<AidNeed, Long>, JpaSpecificat
 
 	@Query("SELECT n FROM AidNeed n ORDER BY n.createdAt DESC, n.id DESC")
 	List<AidNeed> findAllOrderByCreatedAtDesc();
+
+	@Query("SELECT n FROM AidNeed n WHERE n.status IN :statuses AND n.validUntil > :now AND n.validUntil <= :cutoff ORDER BY n.validUntil ASC, n.id ASC")
+	List<AidNeed> findExpiringSoonNeeds(
+		@Param("statuses") Collection<NeedStatus> statuses,
+		@Param("now") LocalDateTime now,
+		@Param("cutoff") LocalDateTime cutoff,
+		Pageable pageable
+	);
 }

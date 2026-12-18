@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { NotificationProvider } from '../context/NotificationContext';
 import MainLayout from '../layouts/MainLayout';
 import HomePage from '../pages/HomePage';
 import Login from '../pages/auth/Login';
@@ -7,6 +8,8 @@ import Unauthorized from '../pages/auth/Unauthorized';
 import CoordinatorPartnerReview from '../pages/coordinator/CoordinatorPartnerReview';
 import CoordinatorPartnersList from '../pages/coordinator/CoordinatorPartnersList';
 import CoordinatorReportsPage from '../pages/coordinator/reports/CoordinatorReportsPage';
+import CoordinatorAuditPage from '../pages/coordinator/audit/CoordinatorAuditPage';
+import NotificationsPage from '../pages/notifications/NotificationsPage';
 import CoordinatorNeedCreate from '../pages/coordinator/needs/CoordinatorNeedCreate';
 import CoordinatorNeedDetails from '../pages/coordinator/needs/CoordinatorNeedDetails';
 import CoordinatorNeedEdit from '../pages/coordinator/needs/CoordinatorNeedEdit';
@@ -44,8 +47,9 @@ import RoleBasedRoute from './RoleBasedRoute';
 
 export default function AppRoutes() {
   return (
-    <MainLayout>
-      <Routes>
+    <NotificationProvider>
+      <MainLayout>
+        <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
@@ -74,6 +78,7 @@ export default function AppRoutes() {
             <Route path="/coordinator/deliveries/:dispatchId" element={<CoordinatorDeliveryDetails />} />
             <Route path="/coordinator/reports" element={<CoordinatorReportsPage />} />
             <Route path="/coordinator/reports/:reportType" element={<CoordinatorReportsPage />} />
+            <Route path="/coordinator/audit" element={<CoordinatorAuditPage />} />
           </Route>
 
           <Route element={<RoleBasedRoute allowedRoles={[ROLES.PARTNER]} />}>
@@ -98,10 +103,13 @@ export default function AppRoutes() {
             <Route path="/volunteer/tasks" element={<VolunteerTasksList />} />
             <Route path="/volunteer/tasks/:id" element={<VolunteerTaskDetails />} />
           </Route>
+
+          <Route path="/notifications" element={<NotificationsPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </MainLayout>
+      </MainLayout>
+    </NotificationProvider>
   );
 }

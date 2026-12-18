@@ -30,6 +30,8 @@ import com.relieflink.exceptions.ResourceNotFoundException;
 import com.relieflink.models.AidNeed;
 import com.relieflink.models.MeasurementUnit;
 import com.relieflink.models.NeedStatus;
+import com.relieflink.models.NotificationSeverity;
+import com.relieflink.models.NotificationType;
 import com.relieflink.models.Role;
 import com.relieflink.models.UrgencyLevel;
 import com.relieflink.models.User;
@@ -56,6 +58,12 @@ public class AidNeedServiceImpl implements AidNeedService {
 
 	@Autowired
 	private AuditService auditService;
+
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private NotificationRecipientService recipientService;
 
 	@Override
 	@Transactional
@@ -88,6 +96,17 @@ public class AidNeedServiceImpl implements AidNeedService {
 			"NEED_CREATED",
 			"Created " + saved.getCategory() + " need (" + saved.getQuantity() + " " + saved.getUnit()
 				+ ", urgency " + saved.getUrgency().name() + ") in area '" + saved.getArea() + "' with status PENDING."
+		);
+		notificationService.notifyUsers(
+			recipientService.getAllCoordinators(),
+			NotificationType.NEED_CREATED,
+			NotificationSeverity.INFO,
+			"New community need recorded",
+			"Need #" + saved.getId() + " (" + saved.getCategory() + ", " + saved.getQuantity() + " "
+				+ saved.getUnit() + " in " + saved.getArea() + ") is awaiting verification.",
+			NeedValidationSupport.ENTITY_TYPE_NEED,
+			saved.getId(),
+			"NEED_CREATED:" + saved.getId()
 		);
 
 		List<AuditEventDTO> history = auditService.getEntityHistory(NeedValidationSupport.ENTITY_TYPE_NEED, saved.getId());

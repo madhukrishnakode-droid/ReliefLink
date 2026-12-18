@@ -79,4 +79,14 @@ public interface ResourceOfferRepo extends JpaRepository<ResourceOffer, Long>, J
 
 	@Query("SELECT o FROM ResourceOffer o JOIN FETCH o.partner p ORDER BY o.createdAt DESC, o.id DESC")
 	List<ResourceOffer> findAllWithPartnerForReports();
+
+	@Query("SELECT o FROM ResourceOffer o JOIN FETCH o.partner p JOIN FETCH p.user u "
+		+ "WHERE o.status IN :statuses AND o.availableUntil > :now AND o.availableUntil <= :cutoff "
+		+ "ORDER BY o.availableUntil ASC, o.id ASC")
+	List<ResourceOffer> findExpiringSoonOffers(
+		@Param("statuses") Collection<OfferStatus> statuses,
+		@Param("now") LocalDateTime now,
+		@Param("cutoff") LocalDateTime cutoff,
+		Pageable pageable
+	);
 }

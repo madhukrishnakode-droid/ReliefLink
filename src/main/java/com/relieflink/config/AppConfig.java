@@ -1,5 +1,6 @@
 package com.relieflink.config;
 
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
 
@@ -17,6 +18,11 @@ public class AppConfig {
 
 	@Value("${app.cors.allowed-origins:http://localhost:5173}")
 	private String allowedOrigins;
+
+	@Bean
+	public Clock systemClock() {
+		return Clock.systemDefaultZone();
+	}
 
 	@Bean
 	public CorsConfigurationSource corsConfigurationSource() {

@@ -49,6 +49,8 @@ import com.relieflink.models.DeliveryProof;
 import com.relieflink.models.DeliveryVerificationStatus;
 import com.relieflink.models.DispatchStatus;
 import com.relieflink.models.DispatchTask;
+import com.relieflink.models.NotificationSeverity;
+import com.relieflink.models.NotificationType;
 import com.relieflink.models.PartnerOrganization;
 import com.relieflink.models.ResourceOffer;
 import com.relieflink.models.Role;
@@ -115,6 +117,12 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 
 	@Autowired
 	private AuditService auditService;
+
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private NotificationRecipientService recipientService;
 
 	@Override
 	@Transactional(isolation = Isolation.READ_COMMITTED)
@@ -223,6 +231,18 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 			action,
 			description
 		);
+		notificationService.notifyUsers(
+			recipientService.getAllCoordinators(),
+			NotificationType.DELIVERY_AWAITING_VERIFICATION,
+			NotificationSeverity.WARNING,
+			resubmission ? "Delivery evidence resubmitted" : "Delivery evidence submitted",
+			"Volunteer " + volunteer.getName()
+				+ (resubmission ? " resubmitted" : " submitted")
+				+ " delivery evidence for Dispatch #" + taskId + " awaiting verification.",
+			DispatchSupport.ENTITY_TYPE_DISPATCH,
+			taskId,
+			action + ":" + taskId + ":" + System.nanoTime()
+		);
 
 		return getVolunteerDeliveryDetails(taskId, volunteerEmail);
 	}
@@ -291,6 +311,17 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 			"DELIVERY_REVIEW_REQUESTED",
 			"Volunteer #" + volunteer.getId() + " (" + volunteer.getName()
 				+ ") requested manual coordinator review for Dispatch #" + taskId + ". Reason: " + reason
+		);
+		notificationService.notifyUsers(
+			recipientService.getAllCoordinators(),
+			NotificationType.DELIVERY_AWAITING_VERIFICATION,
+			NotificationSeverity.WARNING,
+			"Coordinator verification requested",
+			"Volunteer " + volunteer.getName() + " requested manual verification for Dispatch #"
+				+ taskId + ". Reason: " + reason,
+			DispatchSupport.ENTITY_TYPE_DISPATCH,
+			taskId,
+			"DELIVERY_REVIEW_REQUESTED:" + taskId + ":" + System.nanoTime()
 		);
 
 		return getVolunteerDeliveryDetails(taskId, volunteerEmail);
@@ -507,6 +538,19 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 			"DELIVERY_PROOF_REJECTED",
 			"Coordinator " + coordinator.getName() + " rejected delivery evidence for Dispatch #"
 				+ dispatchId + ". Reason: " + reason
+		);
+		recipientService.resolveAssignedVolunteer(task).ifPresent(assignedVolunteer ->
+			notificationService.notifyUser(
+				assignedVolunteer,
+				NotificationType.DELIVERY_EVIDENCE_REJECTED,
+				NotificationSeverity.CRITICAL,
+				"Delivery evidence rejected",
+				"Your delivery evidence for Dispatch #" + dispatchId
+					+ " was rejected and requires correction. Reason: " + reason,
+				DispatchSupport.ENTITY_TYPE_DISPATCH,
+				dispatchId,
+				"DELIVERY_EVIDENCE_REJECTED:" + dispatchId + ":" + System.nanoTime()
+			)
 		);
 
 		return getCoordinatorDeliveryDetails(dispatchId);

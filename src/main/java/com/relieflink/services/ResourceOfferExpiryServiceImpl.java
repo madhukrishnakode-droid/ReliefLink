@@ -8,6 +8,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.relieflink.models.NotificationSeverity;
+import com.relieflink.models.NotificationType;
 import com.relieflink.models.OfferStatus;
 import com.relieflink.models.ResourceOffer;
 import com.relieflink.repos.ResourceOfferRepo;
@@ -29,6 +31,12 @@ public class ResourceOfferExpiryServiceImpl implements ResourceOfferExpiryServic
 
 	@Autowired
 	private AuditService auditService;
+
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private NotificationRecipientService recipientService;
 
 	@Override
 	@Scheduled(fixedDelayString = "${app.offers.expiry-check-interval-ms:60000}")
@@ -56,6 +64,18 @@ public class ResourceOfferExpiryServiceImpl implements ResourceOfferExpiryServic
 				"SYSTEM_AUTO_EXPIRY: Resource offer #" + offer.getId()
 					+ " transitioned from " + previousStatus.name()
 					+ " to EXPIRED after availability deadline " + offer.getAvailableUntil() + "."
+			);
+			recipientService.resolvePartnerOwner(offer).ifPresent(owner ->
+				notificationService.notifyUser(
+					owner,
+					NotificationType.OFFER_EXPIRED,
+					NotificationSeverity.WARNING,
+					"Resource offer expired",
+					"Your resource offer #" + offer.getId() + " (" + offer.getResourceName() + ") has expired.",
+					OfferValidationSupport.ENTITY_TYPE_OFFER,
+					offer.getId(),
+					"OFFER_EXPIRED:" + offer.getId()
+				)
 			);
 			count++;
 		}

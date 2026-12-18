@@ -2,7 +2,6 @@ package com.relieflink.services;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,7 +39,6 @@ import com.relieflink.repos.UserRepo;
 public class ReportExportServiceImpl implements ReportExportService {
 
 	private static final DateTimeFormatter FILE_DATE_FMT = DateTimeFormatter.ISO_LOCAL_DATE;
-	private static final DateTimeFormatter CELL_DT_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
 	@Value("${app.reports.max-export-rows:5000}")
 	private int maxExportRows;
@@ -340,52 +338,7 @@ public class ReportExportServiceImpl implements ReportExportService {
 	}
 
 	private void appendRow(StringBuilder sb, Object... cells) {
-		for (int i = 0; i < cells.length; i++) {
-			if (i > 0) {
-				sb.append(',');
-			}
-			sb.append(formatCsvCell(cells[i]));
-		}
-		sb.append("\r\n");
-	}
-
-	private String formatCsvCell(Object value) {
-		if (value == null) {
-			return "";
-		}
-		// Keep legitimate numbers strictly unquoted numeric values
-		if (value instanceof Number) {
-			return value.toString();
-		}
-		if (value instanceof LocalDateTime ldt) {
-			return ldt.format(CELL_DT_FMT);
-		}
-
-		String text = String.valueOf(value);
-		// Prevent CSV formula injection on both raw and left-trimmed untrusted strings
-		String trimmedLeading = text.stripLeading();
-		boolean dangerousFormulaPrefix = isFormulaStart(text) || isFormulaStart(trimmedLeading);
-		if (dangerousFormulaPrefix) {
-			text = "'" + text;
-		}
-
-		boolean needsQuotes = dangerousFormulaPrefix
-			|| text.contains(",")
-			|| text.contains("\"")
-			|| text.contains("\n")
-			|| text.contains("\r");
-		if (needsQuotes) {
-			return "\"" + text.replace("\"", "\"\"") + "\"";
-		}
-		return text;
-	}
-
-	private boolean isFormulaStart(String text) {
-		if (text == null || text.isEmpty()) {
-			return false;
-		}
-		char first = text.charAt(0);
-		return first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r';
+		CsvSupport.appendRow(sb, cells);
 	}
 
 	private String formatUnitSummaries(List<UnitQuantitySummaryDTO> summaries) {

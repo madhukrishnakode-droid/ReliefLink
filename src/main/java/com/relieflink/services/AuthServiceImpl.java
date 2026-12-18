@@ -44,6 +44,9 @@ public class AuthServiceImpl implements AuthService {
 	@Autowired
 	private JwtService jwtService;
 
+	@Autowired
+	private AuditService auditService;
+
 	@Override
 	@Transactional
 	public UserProfileDTO register(RegisterRequest request) {
@@ -63,6 +66,13 @@ public class AuthServiceImpl implements AuthService {
 
 		try {
 			User saved = userRepo.saveAndFlush(user);
+			auditService.recordEvent(
+				saved,
+				"User",
+				saved.getId(),
+				"USER_REGISTERED",
+				"User registered with role " + saved.getRole().name() + "."
+			);
 			return toProfileDTO(saved);
 		} catch (DataIntegrityViolationException ex) {
 			throw new ConflictException("An account with this email already exists.");

@@ -31,6 +31,8 @@ import com.relieflink.models.Allocation;
 import com.relieflink.models.AllocationStatus;
 import com.relieflink.models.DispatchStatus;
 import com.relieflink.models.DispatchTask;
+import com.relieflink.models.NotificationSeverity;
+import com.relieflink.models.NotificationType;
 import com.relieflink.models.ResourceOffer;
 import com.relieflink.models.Role;
 import com.relieflink.models.User;
@@ -61,6 +63,12 @@ public class VolunteerTaskServiceImpl implements VolunteerTaskService {
 
 	@Autowired
 	private AuditService auditService;
+
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private NotificationRecipientService recipientService;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -172,6 +180,16 @@ public class VolunteerTaskServiceImpl implements VolunteerTaskService {
 			"Volunteer #" + volunteer.getId() + " (" + volunteer.getName()
 				+ ") accepted Dispatch #" + saved.getId() + "."
 		);
+		notificationService.notifyUsers(
+			recipientService.getAllCoordinators(),
+			NotificationType.TASK_ACCEPTED,
+			NotificationSeverity.INFO,
+			"Volunteer accepted dispatch task",
+			"Volunteer " + volunteer.getName() + " accepted Dispatch #" + saved.getId() + ".",
+			DispatchSupport.ENTITY_TYPE_DISPATCH,
+			saved.getId(),
+			"TASK_ACCEPTED:" + saved.getId() + ":v" + volunteer.getId() + ":" + System.nanoTime()
+		);
 
 		DispatchTask refreshed = dispatchTaskRepo.findDetailsById(saved.getId()).orElse(saved);
 		List<AuditEventDTO> history = auditService.getEntityHistory(DispatchSupport.ENTITY_TYPE_DISPATCH, saved.getId());
@@ -213,6 +231,16 @@ public class VolunteerTaskServiceImpl implements VolunteerTaskService {
 			"TASK_DECLINED",
 			"Volunteer #" + volunteer.getId() + " (" + volunteer.getName()
 				+ ") declined Dispatch #" + saved.getId() + ". Reason: " + reason
+		);
+		notificationService.notifyUsers(
+			recipientService.getAllCoordinators(),
+			NotificationType.TASK_DECLINED,
+			NotificationSeverity.WARNING,
+			"Volunteer declined dispatch task",
+			"Volunteer " + volunteer.getName() + " declined Dispatch #" + saved.getId() + ". Reason: " + reason,
+			DispatchSupport.ENTITY_TYPE_DISPATCH,
+			saved.getId(),
+			"TASK_DECLINED:" + saved.getId() + ":v" + volunteer.getId() + ":" + System.nanoTime()
 		);
 
 		DispatchTask refreshed = dispatchTaskRepo.findDetailsById(saved.getId()).orElse(saved);

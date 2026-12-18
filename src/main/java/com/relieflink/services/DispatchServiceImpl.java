@@ -38,6 +38,8 @@ import com.relieflink.models.AllocationStatus;
 import com.relieflink.models.DispatchStatus;
 import com.relieflink.models.DispatchTask;
 import com.relieflink.models.NeedStatus;
+import com.relieflink.models.NotificationSeverity;
+import com.relieflink.models.NotificationType;
 import com.relieflink.models.OfferStatus;
 import com.relieflink.models.PartnerOrganization;
 import com.relieflink.models.ResourceOffer;
@@ -85,6 +87,12 @@ public class DispatchServiceImpl implements DispatchService {
 
 	@Autowired
 	private AuditService auditService;
+
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private NotificationRecipientService recipientService;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -241,6 +249,31 @@ public class DispatchServiceImpl implements DispatchService {
 			"Assigned Volunteer #" + volunteer.getId() + " (" + volunteer.getName() + ") to Dispatch #"
 				+ savedTask.getId() + "."
 		);
+		long eventStamp = System.nanoTime();
+		notificationService.notifyUser(
+			volunteer,
+			NotificationType.TASK_ASSIGNED,
+			NotificationSeverity.INFO,
+			"New dispatch task assigned",
+			"You have been assigned Dispatch #" + savedTask.getId() + " (" + allocation.getNeed().getCategory()
+				+ ", pickup " + savedTask.getPlannedPickupAt() + ").",
+			DispatchSupport.ENTITY_TYPE_DISPATCH,
+			savedTask.getId(),
+			"TASK_ASSIGNED:" + savedTask.getId() + ":v" + volunteer.getId() + ":" + eventStamp
+		);
+		recipientService.resolvePartnerOwner(allocation.getOffer()).ifPresent(owner ->
+			notificationService.notifyUser(
+				owner,
+				NotificationType.TASK_ASSIGNED,
+				NotificationSeverity.INFO,
+				"Resource pickup scheduled",
+				"Volunteer dispatch #" + savedTask.getId() + " was scheduled for pickup at "
+					+ savedTask.getPlannedPickupAt() + " for offer '" + allocation.getOffer().getResourceName() + "'.",
+				DispatchSupport.ENTITY_TYPE_DISPATCH,
+				savedTask.getId(),
+				"TASK_ASSIGNED:partner:" + savedTask.getId() + ":" + eventStamp
+			)
+		);
 
 		DispatchTask refreshed = dispatchTaskRepo.findDetailsById(savedTask.getId()).orElse(savedTask);
 		List<AuditEventDTO> history = auditService.getEntityHistory(DispatchSupport.ENTITY_TYPE_DISPATCH, savedTask.getId());
@@ -394,6 +427,30 @@ public class DispatchServiceImpl implements DispatchService {
 				+ " to Volunteer #" + newVolunteer.getId() + " (" + newVolunteer.getName()
 				+ "). Reason: " + reason
 		);
+		long eventStamp = System.nanoTime();
+		if (previousVolunteer != null && !Objects.equals(previousVolunteer.getId(), newVolunteer.getId())) {
+			notificationService.notifyUser(
+				previousVolunteer,
+				NotificationType.TASK_REASSIGNED,
+				NotificationSeverity.INFO,
+				"Dispatch task reassigned",
+				"Dispatch #" + saved.getId() + " has been reassigned to another volunteer. Reason: " + reason,
+				DispatchSupport.ENTITY_TYPE_DISPATCH,
+				saved.getId(),
+				"TASK_REASSIGNED:prev:" + saved.getId() + ":v" + previousVolunteer.getId() + ":" + eventStamp
+			);
+		}
+		notificationService.notifyUser(
+			newVolunteer,
+			NotificationType.TASK_ASSIGNED,
+			NotificationSeverity.INFO,
+			"New dispatch task assigned",
+			"You have been assigned Dispatch #" + saved.getId() + " (" + allocation.getNeed().getCategory()
+				+ ", pickup " + saved.getPlannedPickupAt() + ").",
+			DispatchSupport.ENTITY_TYPE_DISPATCH,
+			saved.getId(),
+			"TASK_ASSIGNED:" + saved.getId() + ":v" + newVolunteer.getId() + ":" + eventStamp
+		);
 
 		DispatchTask refreshed = dispatchTaskRepo.findDetailsById(saved.getId()).orElse(saved);
 		List<AuditEventDTO> history = auditService.getEntityHistory(DispatchSupport.ENTITY_TYPE_DISPATCH, saved.getId());
@@ -488,6 +545,20 @@ public class DispatchServiceImpl implements DispatchService {
 				+ "] to [" + saved.getPlannedPickupAt() + " .. " + saved.getPlannedDeliveryAt()
 				+ "]. Reason: " + reason + resetNote
 		);
+		if (saved.getVolunteer() != null) {
+			long eventStamp = System.nanoTime();
+			notificationService.notifyUser(
+				saved.getVolunteer(),
+				NotificationType.TASK_ASSIGNED,
+				NotificationSeverity.INFO,
+				"Dispatch task schedule updated",
+				"Dispatch #" + saved.getId() + " was rescheduled to pickup " + saved.getPlannedPickupAt()
+					+ " and delivery " + saved.getPlannedDeliveryAt() + ".",
+				DispatchSupport.ENTITY_TYPE_DISPATCH,
+				saved.getId(),
+				"TASK_RESCHEDULED:" + saved.getId() + ":v" + saved.getVolunteer().getId() + ":" + eventStamp
+			);
+		}
 
 		DispatchTask refreshed = dispatchTaskRepo.findDetailsById(saved.getId()).orElse(saved);
 		List<AuditEventDTO> history = auditService.getEntityHistory(DispatchSupport.ENTITY_TYPE_DISPATCH, saved.getId());
@@ -543,6 +614,32 @@ public class DispatchServiceImpl implements DispatchService {
 			"DISPATCH_CANCELLED",
 			"Cancelled Dispatch #" + saved.getId() + " and returned Allocation #" + allocation.getId()
 				+ " to " + allocation.getStatus().name() + " (reservation intact). Reason: " + reason
+		);
+		long eventStamp = System.nanoTime();
+		if (saved.getVolunteer() != null) {
+			notificationService.notifyUser(
+				saved.getVolunteer(),
+				NotificationType.TASK_CANCELLED,
+				NotificationSeverity.WARNING,
+				"Dispatch task cancelled",
+				"Dispatch #" + saved.getId() + " was cancelled. Reason: " + reason,
+				DispatchSupport.ENTITY_TYPE_DISPATCH,
+				saved.getId(),
+				"TASK_CANCELLED:" + saved.getId() + ":v" + saved.getVolunteer().getId() + ":" + eventStamp
+			);
+		}
+		recipientService.resolvePartnerOwner(allocation.getOffer()).ifPresent(owner ->
+			notificationService.notifyUser(
+				owner,
+				NotificationType.TASK_CANCELLED,
+				NotificationSeverity.INFO,
+				"Scheduled dispatch cancelled",
+				"Dispatch #" + saved.getId() + " for offer '" + allocation.getOffer().getResourceName()
+					+ "' was cancelled. Reason: " + reason,
+				DispatchSupport.ENTITY_TYPE_DISPATCH,
+				saved.getId(),
+				"TASK_CANCELLED:partner:" + saved.getId() + ":" + eventStamp
+			)
 		);
 
 		DispatchTask refreshed = dispatchTaskRepo.findDetailsById(saved.getId()).orElse(saved);
@@ -639,6 +736,18 @@ public class DispatchServiceImpl implements DispatchService {
 			"VOLUNTEER_ASSIGNED",
 			"Assigned Volunteer #" + volunteer.getId() + " (" + volunteer.getName() + ") to Dispatch #"
 				+ saved.getId() + "."
+		);
+		long eventStamp = System.nanoTime();
+		notificationService.notifyUser(
+			volunteer,
+			NotificationType.TASK_ASSIGNED,
+			NotificationSeverity.INFO,
+			"Dispatch task assigned (replanned)",
+			"You have been assigned replanned Dispatch #" + saved.getId() + " (pickup "
+				+ saved.getPlannedPickupAt() + ").",
+			DispatchSupport.ENTITY_TYPE_DISPATCH,
+			saved.getId(),
+			"TASK_REPLANNED:" + saved.getId() + ":v" + volunteer.getId() + ":" + eventStamp
 		);
 
 		DispatchTask refreshed = dispatchTaskRepo.findDetailsById(saved.getId()).orElse(saved);

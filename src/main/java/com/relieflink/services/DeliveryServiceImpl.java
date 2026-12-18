@@ -26,6 +26,8 @@ import com.relieflink.models.DeliveryVerificationStatus;
 import com.relieflink.models.DispatchStatus;
 import com.relieflink.models.DispatchTask;
 import com.relieflink.models.MeasurementUnit;
+import com.relieflink.models.NotificationSeverity;
+import com.relieflink.models.NotificationType;
 import com.relieflink.models.OfferStatus;
 import com.relieflink.models.ResourceOffer;
 import com.relieflink.models.Role;
@@ -63,6 +65,12 @@ public class DeliveryServiceImpl implements DeliveryService {
 
 	@Autowired
 	private AuditService auditService;
+
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private NotificationRecipientService recipientService;
 
 	@Override
 	@Transactional(isolation = Isolation.READ_COMMITTED)
@@ -126,6 +134,30 @@ public class DeliveryServiceImpl implements DeliveryService {
 			"Volunteer #" + volunteer.getId() + " (" + volunteer.getName() + ") confirmed pickup of "
 				+ allocation.getAllocatedQty() + " " + allocation.getNeed().getUnit()
 				+ " (" + offer.getResourceName() + ") for Dispatch #" + saved.getId() + "." + remarkDesc
+		);
+		notificationService.notifyUsers(
+			recipientService.getAllCoordinators(),
+			NotificationType.RESOURCE_PICKED_UP,
+			NotificationSeverity.INFO,
+			"Resource picked up by volunteer",
+			"Volunteer " + volunteer.getName() + " confirmed pickup of " + allocation.getAllocatedQty() + " "
+				+ allocation.getNeed().getUnit() + " (" + offer.getResourceName() + ") for Dispatch #" + saved.getId() + ".",
+			DispatchSupport.ENTITY_TYPE_DISPATCH,
+			saved.getId(),
+			"RESOURCE_PICKED_UP:" + saved.getId()
+		);
+		recipientService.resolvePartnerOwner(offer).ifPresent(owner ->
+			notificationService.notifyUser(
+				owner,
+				NotificationType.RESOURCE_PICKED_UP,
+				NotificationSeverity.INFO,
+				"Resource picked up from your offer",
+				"Volunteer " + volunteer.getName() + " picked up " + allocation.getAllocatedQty() + " "
+					+ offer.getUnit() + " from offer '" + offer.getResourceName() + "' (Dispatch #" + saved.getId() + ").",
+				DispatchSupport.ENTITY_TYPE_DISPATCH,
+				saved.getId(),
+				"RESOURCE_PICKED_UP:" + saved.getId()
+			)
 		);
 
 		DispatchTask refreshed = dispatchTaskRepo.findDetailsById(saved.getId()).orElse(saved);
@@ -227,6 +259,30 @@ public class DeliveryServiceImpl implements DeliveryService {
 				+ deliveredQty + " " + unit.name() + " for Dispatch #" + savedTask.getId()
 				+ " — awaiting verification." + lateNote
 		);
+		notificationService.notifyUsers(
+			recipientService.getAllCoordinators(),
+			NotificationType.DELIVERY_AWAITING_VERIFICATION,
+			NotificationSeverity.WARNING,
+			"Delivery reported — verification required",
+			"Volunteer " + volunteer.getName() + " recorded delivery of " + deliveredQty + " " + unit.name()
+				+ " for Dispatch #" + savedTask.getId() + ". Verify or generate an acknowledgement code.",
+			DispatchSupport.ENTITY_TYPE_DISPATCH,
+			savedTask.getId(),
+			"DELIVERY_AWAITING_VERIFICATION:" + savedTask.getId()
+		);
+		recipientService.resolvePartnerOwner(allocation.getOffer()).ifPresent(owner ->
+			notificationService.notifyUser(
+				owner,
+				NotificationType.DELIVERY_REPORTED,
+				NotificationSeverity.INFO,
+				"Resource delivery reported",
+				"Delivery of " + deliveredQty + " " + unit.name() + " for Dispatch #" + savedTask.getId()
+					+ " was reported and is awaiting verification.",
+				DispatchSupport.ENTITY_TYPE_DISPATCH,
+				savedTask.getId(),
+				"DELIVERY_REPORTED:" + savedTask.getId()
+			)
+		);
 
 		DispatchTask refreshed = dispatchTaskRepo.findDetailsById(savedTask.getId()).orElse(savedTask);
 		List<AuditEventDTO> history = auditService.getEntityHistory(DispatchSupport.ENTITY_TYPE_DISPATCH, savedTask.getId());
@@ -315,6 +371,17 @@ public class DeliveryServiceImpl implements DeliveryService {
 			"DELIVERY_DISCREPANCY_REPORTED",
 			"Volunteer #" + volunteer.getId() + " reported " + request.getIssueType().name()
 				+ " on Dispatch #" + task.getId() + actualQtyText + ". Remarks: " + request.getRemarks().trim()
+		);
+		notificationService.notifyUsers(
+			recipientService.getAllCoordinators(),
+			NotificationType.DELIVERY_DISCREPANCY_REPORTED,
+			NotificationSeverity.CRITICAL,
+			"Delivery discrepancy reported",
+			"Volunteer " + volunteer.getName() + " reported " + request.getIssueType().name()
+				+ " on Dispatch #" + task.getId() + actualQtyText + ".",
+			DispatchSupport.ENTITY_TYPE_DISPATCH,
+			task.getId(),
+			"DELIVERY_DISCREPANCY_REPORTED:" + task.getId() + ":" + System.nanoTime()
 		);
 
 		return deliveryProofService.getCoordinatorDeliveryDetails(taskId);

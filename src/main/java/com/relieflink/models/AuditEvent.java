@@ -35,7 +35,9 @@ import lombok.ToString;
 	indexes = {
 		@Index(name = "idx_audit_events_actor", columnList = "actor_id"),
 		@Index(name = "idx_audit_events_entity", columnList = "entity_type, entity_id"),
-		@Index(name = "idx_audit_events_created_at", columnList = "created_at")
+		@Index(name = "idx_audit_events_created_at", columnList = "created_at"),
+		@Index(name = "idx_audit_events_action", columnList = "action"),
+		@Index(name = "idx_audit_events_source", columnList = "source")
 	}
 )
 public class AuditEvent {
@@ -72,4 +74,16 @@ public class AuditEvent {
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private LocalDateTime createdAt;
+
+	@Size(max = 30)
+	@Column(name = "actor_role_at_event", length = 30)
+	private String actorRoleAtEvent;
+
+	@Size(max = 120)
+	@Column(name = "actor_name_at_event", length = 120)
+	private String actorNameAtEvent;
+
+	@Size(max = 20)
+	@Column(name = "source", length = 20)
+	private String source;
 }

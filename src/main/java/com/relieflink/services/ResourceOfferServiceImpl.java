@@ -31,6 +31,8 @@ import com.relieflink.exceptions.ResourceNotFoundException;
 import com.relieflink.models.Allocation;
 import com.relieflink.models.AllocationStatus;
 import com.relieflink.models.MeasurementUnit;
+import com.relieflink.models.NotificationSeverity;
+import com.relieflink.models.NotificationType;
 import com.relieflink.models.OfferStatus;
 import com.relieflink.models.PartnerOrganization;
 import com.relieflink.models.ResourceOffer;
@@ -75,6 +77,12 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 	@Autowired
 	private AuditService auditService;
 
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private NotificationRecipientService recipientService;
+
 	@Override
 	@Transactional
 	public ResourceOfferDetailsDTO createOffer(String partnerEmail, ResourceOfferRequest request) {
@@ -105,6 +113,17 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 			"OFFER_CREATED",
 			"Published offer '" + saved.getResourceName() + "' (" + saved.getQuantity() + " " + saved.getUnit()
 				+ " " + saved.getCategory() + ") for area '" + saved.getArea() + "'."
+		);
+		notificationService.notifyUsers(
+			recipientService.getAllCoordinators(),
+			NotificationType.OFFER_PUBLISHED,
+			NotificationSeverity.INFO,
+			"New resource offer published",
+			"Partner '" + verifiedPartner.getName() + "' published '" + saved.getResourceName()
+				+ "' (" + saved.getQuantity() + " " + saved.getUnit() + " " + saved.getCategory() + ").",
+			OfferValidationSupport.ENTITY_TYPE_OFFER,
+			saved.getId(),
+			"OFFER_PUBLISHED:" + saved.getId()
 		);
 
 		List<AuditEventDTO> history = auditService.getEntityHistory(OfferValidationSupport.ENTITY_TYPE_OFFER, saved.getId());
@@ -316,6 +335,16 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 			saved.getId(),
 			"OFFER_WITHDRAWN",
 			"Resource offer '" + saved.getResourceName() + "' withdrawn by partner. Reason: " + reason
+		);
+		notificationService.notifyUsers(
+			recipientService.getAllCoordinators(),
+			NotificationType.OFFER_WITHDRAWN,
+			NotificationSeverity.INFO,
+			"Resource offer withdrawn",
+			"Partner '" + org.getName() + "' withdrew offer '" + saved.getResourceName() + "'. Reason: " + reason,
+			OfferValidationSupport.ENTITY_TYPE_OFFER,
+			saved.getId(),
+			"OFFER_WITHDRAWN:" + saved.getId()
 		);
 
 		QuantitySummaryDTO updatedSummary = quantityAccountingService.getOfferQuantitySummary(saved);

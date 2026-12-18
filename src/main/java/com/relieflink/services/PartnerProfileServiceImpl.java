@@ -11,6 +11,8 @@ import com.relieflink.dto.PartnerResponse;
 import com.relieflink.exceptions.BadRequestException;
 import com.relieflink.exceptions.ConflictException;
 import com.relieflink.exceptions.ResourceNotFoundException;
+import com.relieflink.models.NotificationSeverity;
+import com.relieflink.models.NotificationType;
 import com.relieflink.models.PartnerOrganization;
 import com.relieflink.models.Role;
 import com.relieflink.models.User;
@@ -29,6 +31,12 @@ public class PartnerProfileServiceImpl implements PartnerProfileService {
 
 	@Autowired
 	private AuditService auditService;
+
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private NotificationRecipientService recipientService;
 
 	@Override
 	@Transactional
@@ -59,6 +67,16 @@ public class PartnerProfileServiceImpl implements PartnerProfileService {
 				saved.getId(),
 				"PARTNER_REGISTERED",
 				"Partner organization '" + saved.getName() + "' registered with status PENDING."
+			);
+			notificationService.notifyUsers(
+				recipientService.getAllCoordinators(),
+				NotificationType.PARTNER_REGISTERED,
+				NotificationSeverity.INFO,
+				"New partner organization registered",
+				"Partner organization '" + saved.getName() + "' (" + saved.getServiceArea() + ") is awaiting verification.",
+				PartnerValidationSupport.ENTITY_TYPE_PARTNER,
+				saved.getId(),
+				"PARTNER_REGISTERED:" + saved.getId()
 			);
 			return PartnerValidationSupport.toPartnerResponse(saved);
 		} catch (DataIntegrityViolationException ex) {
@@ -156,6 +174,16 @@ public class PartnerProfileServiceImpl implements PartnerProfileService {
 			saved.getId(),
 			"PARTNER_RESUBMITTED",
 			"Rejected partner organization '" + saved.getName() + "' resubmitted for verification."
+		);
+		notificationService.notifyUsers(
+			recipientService.getAllCoordinators(),
+			NotificationType.PARTNER_RESUBMITTED,
+			NotificationSeverity.INFO,
+			"Partner organization resubmitted",
+			"Partner organization '" + saved.getName() + "' updated and resubmitted its application for verification.",
+			PartnerValidationSupport.ENTITY_TYPE_PARTNER,
+			saved.getId(),
+			"PARTNER_RESUBMITTED:" + saved.getId() + ":" + System.nanoTime()
 		);
 		return PartnerValidationSupport.toPartnerResponse(saved);
 	}

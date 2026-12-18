@@ -24,6 +24,8 @@ import com.relieflink.dto.PartnerVerificationRequest;
 import com.relieflink.exceptions.BadRequestException;
 import com.relieflink.exceptions.ConflictException;
 import com.relieflink.exceptions.ResourceNotFoundException;
+import com.relieflink.models.NotificationSeverity;
+import com.relieflink.models.NotificationType;
 import com.relieflink.models.PartnerOrganization;
 import com.relieflink.models.Role;
 import com.relieflink.models.User;
@@ -47,6 +49,12 @@ public class PartnerVerificationServiceImpl implements PartnerVerificationServic
 
 	@Autowired
 	private AuditService auditService;
+
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private NotificationRecipientService recipientService;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -137,6 +145,18 @@ public class PartnerVerificationServiceImpl implements PartnerVerificationServic
 			"PARTNER_VERIFIED",
 			auditDesc
 		);
+		recipientService.resolvePartnerOwner(saved).ifPresent(owner ->
+			notificationService.notifyUser(
+				owner,
+				NotificationType.PARTNER_VERIFIED,
+				NotificationSeverity.SUCCESS,
+				"Partner organization verified",
+				"Your organization '" + saved.getName() + "' has been verified and can now publish resource offers.",
+				PartnerValidationSupport.ENTITY_TYPE_PARTNER,
+				saved.getId(),
+				"PARTNER_VERIFIED:" + saved.getId() + ":" + saved.getVerifiedAt()
+			)
+		);
 
 		List<AuditEventDTO> history = auditService.getEntityHistory(
 			PartnerValidationSupport.ENTITY_TYPE_PARTNER,
@@ -179,6 +199,18 @@ public class PartnerVerificationServiceImpl implements PartnerVerificationServic
 			saved.getId(),
 			"PARTNER_REJECTED",
 			"Organization '" + saved.getName() + "' rejected (REJECTED). Reason: " + reason
+		);
+		recipientService.resolvePartnerOwner(saved).ifPresent(owner ->
+			notificationService.notifyUser(
+				owner,
+				NotificationType.PARTNER_REJECTED,
+				NotificationSeverity.WARNING,
+				"Partner organization application rejected",
+				"Your organization '" + saved.getName() + "' was rejected. Reason: " + reason,
+				PartnerValidationSupport.ENTITY_TYPE_PARTNER,
+				saved.getId(),
+				"PARTNER_REJECTED:" + saved.getId() + ":" + saved.getVerifiedAt()
+			)
 		);
 
 		List<AuditEventDTO> history = auditService.getEntityHistory(

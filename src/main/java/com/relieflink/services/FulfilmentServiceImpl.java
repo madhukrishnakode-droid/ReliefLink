@@ -18,6 +18,8 @@ import com.relieflink.models.DeliveryVerificationStatus;
 import com.relieflink.models.DispatchStatus;
 import com.relieflink.models.DispatchTask;
 import com.relieflink.models.NeedStatus;
+import com.relieflink.models.NotificationSeverity;
+import com.relieflink.models.NotificationType;
 import com.relieflink.models.ResourceOffer;
 import com.relieflink.models.User;
 import com.relieflink.models.VerificationMethod;
@@ -46,6 +48,12 @@ public class FulfilmentServiceImpl implements FulfilmentService {
 
 	@Autowired
 	private AuditService auditService;
+
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private NotificationRecipientService recipientService;
 
 	@Override
 	@Transactional
@@ -168,6 +176,17 @@ public class FulfilmentServiceImpl implements FulfilmentService {
 				"Community need #" + need.getId() + " is now FULFILLED (" + verifiedDelivered + " / "
 					+ need.getQuantity() + " " + need.getUnit() + " verified delivered)."
 			);
+			notificationService.notifyUsers(
+				recipientService.getAllCoordinators(),
+				NotificationType.NEED_FULFILLED,
+				NotificationSeverity.SUCCESS,
+				"Community need fulfilled",
+				"Community need #" + need.getId() + " (" + need.getCategory() + ", " + need.getArea()
+					+ ") is now 100% FULFILLED (" + verifiedDelivered + " " + need.getUnit() + ").",
+				NeedValidationSupport.ENTITY_TYPE_NEED,
+				need.getId(),
+				"NEED_FULFILLED:" + need.getId()
+			);
 		} else if (verifiedDelivered.compareTo(BigDecimal.ZERO) > 0) {
 			auditService.recordEvent(
 				systemOrCoordinatorActor,
@@ -177,7 +196,58 @@ public class FulfilmentServiceImpl implements FulfilmentService {
 				"Community need #" + need.getId() + " verified fulfilment updated to " + verifiedDelivered
 					+ " / " + need.getQuantity() + " " + need.getUnit() + " (status: " + updatedNeedStatus.name() + ")."
 			);
+			notificationService.notifyUsers(
+				recipientService.getAllCoordinators(),
+				NotificationType.NEED_PARTIALLY_FULFILLED,
+				NotificationSeverity.INFO,
+				"Community need partially fulfilled",
+				"Community need #" + need.getId() + " (" + need.getCategory() + ") reached " + verifiedDelivered
+					+ " / " + need.getQuantity() + " " + need.getUnit() + " verified.",
+				NeedValidationSupport.ENTITY_TYPE_NEED,
+				need.getId(),
+				"NEED_PARTIALLY_FULFILLED:" + need.getId() + ":" + task.getId()
+			);
 		}
+
+		String deliveryTitle = "Delivery verified";
+		String deliveryMsg = "Delivery for Dispatch #" + task.getId() + " (" + allocation.getAllocatedQty() + " "
+			+ need.getUnit() + " of " + offer.getResourceName() + ") was verified via " + verificationMethod.name() + ".";
+		String deliveryKey = "DELIVERY_VERIFIED:" + task.getId();
+		recipientService.resolveAssignedVolunteer(task).ifPresent(volunteer ->
+			notificationService.notifyUser(
+				volunteer,
+				NotificationType.DELIVERY_VERIFIED,
+				NotificationSeverity.SUCCESS,
+				deliveryTitle,
+				deliveryMsg,
+				DispatchSupport.ENTITY_TYPE_DISPATCH,
+				task.getId(),
+				deliveryKey
+			)
+		);
+		recipientService.resolvePartnerOwner(offer).ifPresent(owner ->
+			notificationService.notifyUser(
+				owner,
+				NotificationType.DELIVERY_VERIFIED,
+				NotificationSeverity.SUCCESS,
+				deliveryTitle,
+				"Your contributed delivery for Dispatch #" + task.getId() + " (" + allocation.getAllocatedQty()
+					+ " " + need.getUnit() + " of '" + offer.getResourceName() + "') is verified and fulfilled.",
+				DispatchSupport.ENTITY_TYPE_DISPATCH,
+				task.getId(),
+				deliveryKey
+			)
+		);
+		notificationService.notifyUsers(
+			recipientService.getAllCoordinators(),
+			NotificationType.DELIVERY_VERIFIED,
+			NotificationSeverity.SUCCESS,
+			deliveryTitle,
+			deliveryMsg,
+			DispatchSupport.ENTITY_TYPE_DISPATCH,
+			task.getId(),
+			deliveryKey
+		);
 
 		return new FulfilmentSummaryDTO(
 			needSummary.getTotalQuantity(),
