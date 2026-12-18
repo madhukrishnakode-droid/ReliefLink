@@ -177,7 +177,7 @@ public class FulfilmentServiceImpl implements FulfilmentService {
 					+ need.getQuantity() + " " + need.getUnit() + " verified delivered)."
 			);
 			notificationService.notifyUsers(
-				recipientService.getAllCoordinators(),
+				recipientService.getCoordinatorsForArea(need.getArea()),
 				NotificationType.NEED_FULFILLED,
 				NotificationSeverity.SUCCESS,
 				"Community need fulfilled",
@@ -197,7 +197,7 @@ public class FulfilmentServiceImpl implements FulfilmentService {
 					+ " / " + need.getQuantity() + " " + need.getUnit() + " (status: " + updatedNeedStatus.name() + ")."
 			);
 			notificationService.notifyUsers(
-				recipientService.getAllCoordinators(),
+				recipientService.getCoordinatorsForArea(need.getArea()),
 				NotificationType.NEED_PARTIALLY_FULFILLED,
 				NotificationSeverity.INFO,
 				"Community need partially fulfilled",
@@ -239,7 +239,7 @@ public class FulfilmentServiceImpl implements FulfilmentService {
 			)
 		);
 		notificationService.notifyUsers(
-			recipientService.getAllCoordinators(),
+			recipientService.getCoordinatorsForArea(need.getArea()),
 			NotificationType.DELIVERY_VERIFIED,
 			NotificationSeverity.SUCCESS,
 			deliveryTitle,

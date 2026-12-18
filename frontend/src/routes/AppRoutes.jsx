@@ -9,7 +9,15 @@ import Unauthorized from '../pages/auth/Unauthorized';
 import CoordinatorPartnerReview from '../pages/coordinator/CoordinatorPartnerReview';
 import CoordinatorPartnersList from '../pages/coordinator/CoordinatorPartnersList';
 import CoordinatorReportsPage from '../pages/coordinator/reports/CoordinatorReportsPage';
-import CoordinatorAuditPage from '../pages/coordinator/audit/CoordinatorAuditPage';
+import AdminAuditPage from '../pages/admin/AdminAuditPage';
+import AdminCoordinatorsPage from '../pages/admin/AdminCoordinatorsPage';
+import AdminDashboard from '../pages/admin/AdminDashboard';
+import AdminOrganizationsPage from '../pages/admin/AdminOrganizationsPage';
+import AdminPartnerReview from '../pages/admin/AdminPartnerReview';
+import AdminReportsPage from '../pages/admin/AdminReportsPage';
+import AdminUsersPage from '../pages/admin/AdminUsersPage';
+import UserProfilePage from '../pages/profile/UserProfilePage';
+import VolunteerHistoryPage from '../pages/volunteer/VolunteerHistoryPage';
 import NotificationsPage from '../pages/notifications/NotificationsPage';
 import CoordinatorNeedCreate from '../pages/coordinator/needs/CoordinatorNeedCreate';
 import CoordinatorNeedDetails from '../pages/coordinator/needs/CoordinatorNeedDetails';
@@ -57,6 +65,17 @@ export default function AppRoutes() {
         <Route path="/unauthorized" element={<Unauthorized />} />
 
         <Route element={<ProtectedRoute />}>
+          <Route element={<RoleBasedRoute allowedRoles={[ROLES.ADMIN]} />}>
+            <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            <Route path="/admin/users" element={<AdminUsersPage />} />
+            <Route path="/admin/organizations" element={<AdminOrganizationsPage />} />
+            <Route path="/admin/organizations/:id" element={<AdminPartnerReview />} />
+            <Route path="/admin/coordinators" element={<AdminCoordinatorsPage />} />
+            <Route path="/admin/reports" element={<AdminReportsPage />} />
+            <Route path="/admin/reports/:reportType" element={<AdminReportsPage />} />
+            <Route path="/admin/audit" element={<AdminAuditPage />} />
+          </Route>
+
           <Route element={<RoleBasedRoute allowedRoles={[ROLES.COORDINATOR]} />}>
             <Route path="/coordinator/dashboard" element={<CoordinatorDashboard />} />
             <Route path="/coordinator/partners" element={<CoordinatorPartnersList />} />
@@ -79,7 +98,6 @@ export default function AppRoutes() {
             <Route path="/coordinator/deliveries/:dispatchId" element={<CoordinatorDeliveryDetails />} />
             <Route path="/coordinator/reports" element={<CoordinatorReportsPage />} />
             <Route path="/coordinator/reports/:reportType" element={<CoordinatorReportsPage />} />
-            <Route path="/coordinator/audit" element={<CoordinatorAuditPage />} />
           </Route>
 
           <Route element={<RoleBasedRoute allowedRoles={[ROLES.PARTNER]} />}>
@@ -102,9 +120,11 @@ export default function AppRoutes() {
           <Route element={<RoleBasedRoute allowedRoles={[ROLES.VOLUNTEER]} />}>
             <Route path="/volunteer/dashboard" element={<VolunteerDashboard />} />
             <Route path="/volunteer/tasks" element={<VolunteerTasksList />} />
+            <Route path="/volunteer/history" element={<VolunteerHistoryPage />} />
             <Route path="/volunteer/tasks/:id" element={<VolunteerTaskDetails />} />
           </Route>
 
+          <Route path="/profile" element={<UserProfilePage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
         </Route>
 

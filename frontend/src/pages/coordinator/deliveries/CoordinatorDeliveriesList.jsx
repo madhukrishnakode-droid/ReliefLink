@@ -71,23 +71,43 @@ export default function CoordinatorDeliveriesList() {
               Generate acknowledgement codes, inspect submitted evidence, review discrepancies, and confirm verified deliveries.
             </p>
           </div>
-          <div className="btn-group btn-group-sm" role="group" aria-label="Delivery view mode">
+          <div className="btn-group btn-group-sm flex-wrap" role="group" aria-label="Delivery verification views">
             <button
               type="button"
-              className={`btn ${viewMode === 'PENDING' ? 'btn-primary' : 'btn-outline-primary'}`}
+              className={`btn ${viewMode === 'PENDING' && !filters.verificationStatus ? 'btn-primary' : 'btn-outline-primary'}`}
               onClick={() => {
                 setViewMode('PENDING');
-                setFilters((prev) => ({ ...prev, page: 0 }));
+                setFilters((prev) => ({ ...prev, verificationStatus: '', page: 0 }));
               }}
             >
-              Pending Verification
+              Awaiting Verification
             </button>
             <button
               type="button"
-              className={`btn ${viewMode === 'ALL' ? 'btn-primary' : 'btn-outline-primary'}`}
+              className={`btn ${viewMode === 'ALL' && filters.verificationStatus === 'REJECTED' ? 'btn-primary' : 'btn-outline-primary'}`}
               onClick={() => {
                 setViewMode('ALL');
-                setFilters((prev) => ({ ...prev, page: 0 }));
+                setFilters((prev) => ({ ...prev, verificationStatus: 'REJECTED', page: 0 }));
+              }}
+            >
+              Requires Correction
+            </button>
+            <button
+              type="button"
+              className={`btn ${viewMode === 'ALL' && filters.verificationStatus === 'VERIFIED' ? 'btn-primary' : 'btn-outline-primary'}`}
+              onClick={() => {
+                setViewMode('ALL');
+                setFilters((prev) => ({ ...prev, verificationStatus: 'VERIFIED', page: 0 }));
+              }}
+            >
+              Verified Deliveries
+            </button>
+            <button
+              type="button"
+              className={`btn ${viewMode === 'ALL' && !filters.verificationStatus ? 'btn-primary' : 'btn-outline-primary'}`}
+              onClick={() => {
+                setViewMode('ALL');
+                setFilters((prev) => ({ ...prev, verificationStatus: '', page: 0 }));
               }}
             >
               All Deliveries

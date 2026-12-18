@@ -130,12 +130,14 @@ class NotificationAndAuditIntegrationTest {
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private static final DateTimeFormatter ISO = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
+	private User adminUser;
 	private User coordinator;
 	private User partnerUserA;
 	private User partnerUserB;
 	private User volunteerA;
 	private User volunteerB;
 
+	private String adminToken;
 	private String coordToken;
 	private String partnerAToken;
 	private String partnerBToken;
@@ -154,12 +156,14 @@ class NotificationAndAuditIntegrationTest {
 		partnerRepo.deleteAllInBatch();
 		userRepo.deleteAllInBatch();
 
+		adminUser = createUser("Platform Admin", "admin.m11@relieflink.org", "Pass@1234", Role.ADMIN);
 		coordinator = createUser("Field Coordinator", "coord.m11@relieflink.org", "Pass@1234", Role.COORDINATOR);
 		partnerUserA = createUser("Partner Alpha", "partnera.m11@relieflink.org", "Pass@1234", Role.PARTNER);
 		partnerUserB = createUser("Partner Beta", "partnerb.m11@relieflink.org", "Pass@1234", Role.PARTNER);
 		volunteerA = createUser("Volunteer Alpha", "vola.m11@relieflink.org", "Pass@1234", Role.VOLUNTEER);
 		volunteerB = createUser("Volunteer Beta", "volb.m11@relieflink.org", "Pass@1234", Role.VOLUNTEER);
 
+		adminToken = login("admin.m11@relieflink.org", "Pass@1234");
 		coordToken = login("coord.m11@relieflink.org", "Pass@1234");
 		partnerAToken = login("partnera.m11@relieflink.org", "Pass@1234");
 		partnerBToken = login("partnerb.m11@relieflink.org", "Pass@1234");
@@ -197,7 +201,7 @@ class NotificationAndAuditIntegrationTest {
 		long orgAId = objectMapper.readTree(orgRes.getResponse().getContentAsString()).get("id").asLong();
 
 		// Failed duplicate registration must rollback and NOT create duplicate notifications
-		long coordNotifsBeforeFail = notificationRepo.countByRecipientId(coordinator.getId());
+		long adminNotifsBeforeFail = notificationRepo.countByRecipientId(adminUser.getId());
 		mockMvc.perform(post("/api/partners")
 				.header("Authorization", "Bearer " + partnerAToken)
 				.contentType(MediaType.APPLICATION_JSON)
@@ -209,10 +213,10 @@ class NotificationAndAuditIntegrationTest {
 					"serviceArea", "North Ward"
 				))))
 			.andExpect(status().isConflict());
-		assertThat(notificationRepo.countByRecipientId(coordinator.getId())).isEqualTo(coordNotifsBeforeFail);
+		assertThat(notificationRepo.countByRecipientId(adminUser.getId())).isEqualTo(adminNotifsBeforeFail);
 
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgAId + "/approve")
-				.header("Authorization", "Bearer " + coordToken)
+		mockMvc.perform(patch("/api/admin/partners/" + orgAId + "/approve")
+				.header("Authorization", "Bearer " + adminToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"remarks\":\"Approved\"}"))
 			.andExpect(status().isOk());
@@ -233,8 +237,8 @@ class NotificationAndAuditIntegrationTest {
 				.andReturn().getResponse().getContentAsString()
 		).get("id").asLong();
 
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgBId + "/reject")
-				.header("Authorization", "Bearer " + coordToken)
+		mockMvc.perform(patch("/api/admin/partners/" + orgBId + "/reject")
+				.header("Authorization", "Bearer " + adminToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"reason\":\"Incomplete area details\"}"))
 			.andExpect(status().isOk());
@@ -390,13 +394,20 @@ class NotificationAndAuditIntegrationTest {
 			.andExpect(jsonPath("$.content[*].type", hasItem("TASK_ASSIGNED")))
 			.andExpect(jsonPath("$.content[*].type", hasItem("DELIVERY_VERIFIED")));
 
+		// Admin received PARTNER_REGISTERED and PARTNER_RESUBMITTED; Coordinator did NOT receive admin partner review notifications
+		mockMvc.perform(get("/api/notifications")
+				.header("Authorization", "Bearer " + adminToken)
+				.param("size", "50"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content[*].type", hasItem("PARTNER_REGISTERED")))
+			.andExpect(jsonPath("$.content[*].type", hasItem("PARTNER_RESUBMITTED")));
+
 		// Coordinator received NEED_CREATED, NEED_VERIFIED, OFFER_PUBLISHED, TASK_ACCEPTED, DELIVERY_AWAITING_VERIFICATION, NEED_FULFILLED, DELIVERY_VERIFIED
 		mockMvc.perform(get("/api/notifications")
 				.header("Authorization", "Bearer " + coordToken)
 				.param("size", "50"))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.content[*].type", hasItem("PARTNER_REGISTERED")))
-			.andExpect(jsonPath("$.content[*].type", hasItem("PARTNER_RESUBMITTED")))
+			.andExpect(jsonPath("$.content[*].type", not(hasItem("PARTNER_REGISTERED"))))
 			.andExpect(jsonPath("$.content[*].type", hasItem("NEED_CREATED")))
 			.andExpect(jsonPath("$.content[*].type", hasItem("NEED_VERIFIED")))
 			.andExpect(jsonPath("$.content[*].type", hasItem("OFFER_PUBLISHED")))
@@ -602,24 +613,28 @@ class NotificationAndAuditIntegrationTest {
 			"SYSTEM_AUTO_EXPIRY: Expired automatically"
 		);
 
-		// Role enforcement: Partner/Volunteer 403, Unauthenticated 401
-		mockMvc.perform(get("/api/coordinator/audit")).andExpect(status().isUnauthorized());
-		mockMvc.perform(get("/api/coordinator/audit").header("Authorization", "Bearer " + partnerAToken))
+		// Role enforcement: Coordinator/Partner/Volunteer 403, Unauthenticated 401
+		mockMvc.perform(get("/api/admin/audit")).andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/admin/audit").header("Authorization", "Bearer " + coordToken))
 			.andExpect(status().isForbidden());
-		mockMvc.perform(get("/api/coordinator/audit").header("Authorization", "Bearer " + volAToken))
+		mockMvc.perform(get("/api/admin/audit").header("Authorization", "Bearer " + partnerAToken))
 			.andExpect(status().isForbidden());
-		mockMvc.perform(get("/api/coordinator/audit/export").header("Authorization", "Bearer " + partnerAToken))
+		mockMvc.perform(get("/api/admin/audit").header("Authorization", "Bearer " + volAToken))
+			.andExpect(status().isForbidden());
+		mockMvc.perform(get("/api/admin/audit/export").header("Authorization", "Bearer " + coordToken))
+			.andExpect(status().isForbidden());
+		mockMvc.perform(get("/api/admin/audit/export").header("Authorization", "Bearer " + partnerAToken))
 			.andExpect(status().isForbidden());
 
-		// Immutability: no edit or delete endpoints exist on /api/coordinator/audit/**
-		mockMvc.perform(delete("/api/coordinator/audit/1").header("Authorization", "Bearer " + coordToken))
+		// Immutability: no edit or delete endpoints exist on /api/admin/audit/**
+		mockMvc.perform(delete("/api/admin/audit/1").header("Authorization", "Bearer " + adminToken))
 			.andExpect(status().isMethodNotAllowed());
-		mockMvc.perform(put("/api/coordinator/audit/1").header("Authorization", "Bearer " + coordToken))
+		mockMvc.perform(put("/api/admin/audit/1").header("Authorization", "Bearer " + adminToken))
 			.andExpect(status().isMethodNotAllowed());
 
 		// Filter by source=SYSTEM, actorRole=PARTNER, search, pagination, invalid sort rejection
-		mockMvc.perform(get("/api/coordinator/audit")
-				.header("Authorization", "Bearer " + coordToken)
+		mockMvc.perform(get("/api/admin/audit")
+				.header("Authorization", "Bearer " + adminToken)
 				.param("source", "SYSTEM"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.totalElements").value(1))
@@ -627,29 +642,29 @@ class NotificationAndAuditIntegrationTest {
 			.andExpect(jsonPath("$.content[0].actorName").value("System Scheduler"))
 			.andExpect(jsonPath("$.content[0].source").value("SYSTEM"));
 
-		mockMvc.perform(get("/api/coordinator/audit")
-				.header("Authorization", "Bearer " + coordToken)
+		mockMvc.perform(get("/api/admin/audit")
+				.header("Authorization", "Bearer " + adminToken)
 				.param("actorRole", "PARTNER")
 				.param("action", "PARTNER_REGISTERED"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.totalElements").value(1))
 			.andExpect(jsonPath("$.content[0].actorId").value(partnerUserA.getId()));
 
-		mockMvc.perform(get("/api/coordinator/audit")
-				.header("Authorization", "Bearer " + coordToken)
+		mockMvc.perform(get("/api/admin/audit")
+				.header("Authorization", "Bearer " + adminToken)
 				.param("sort", "actorEmail,desc"))
 			.andExpect(status().isBadRequest());
 
 		// Single audit details
 		AuditEvent sampleEvent = auditEventRepo.findAll().get(0);
-		mockMvc.perform(get("/api/coordinator/audit/" + sampleEvent.getId())
-				.header("Authorization", "Bearer " + coordToken))
+		mockMvc.perform(get("/api/admin/audit/" + sampleEvent.getId())
+				.header("Authorization", "Bearer " + adminToken))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.id").value(sampleEvent.getId()));
 
 		// CSV export: security headers, formula neutralization, excluded secrets, non-recursive AUDIT_EXPORTED log
-		MvcResult csvRes = mockMvc.perform(get("/api/coordinator/audit/export")
-				.header("Authorization", "Bearer " + coordToken)
+		MvcResult csvRes = mockMvc.perform(get("/api/admin/audit/export")
+				.header("Authorization", "Bearer " + adminToken)
 				.param("entityType", "AidNeed"))
 			.andExpect(status().isOk())
 			.andExpect(content().contentTypeCompatibleWith("text/csv"))
@@ -664,10 +679,10 @@ class NotificationAndAuditIntegrationTest {
 			.isEqualTo(1L);
 
 		// Verify formula prefixing when cell itself starts with '='
-		auditService.recordEvent(coordinator, "AidNeed", need.getId(), "FORMULA_TEST", "=1+2");
+		auditService.recordEvent(adminUser, "AidNeed", need.getId(), "FORMULA_TEST", "=1+2");
 		String formulaCsv = new String(
-			mockMvc.perform(get("/api/coordinator/audit/export")
-					.header("Authorization", "Bearer " + coordToken)
+			mockMvc.perform(get("/api/admin/audit/export")
+					.header("Authorization", "Bearer " + adminToken)
 					.param("action", "FORMULA_TEST"))
 				.andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsByteArray(),
@@ -680,8 +695,8 @@ class NotificationAndAuditIntegrationTest {
 		Object originalMax = ReflectionTestUtils.getField(auditTarget, "maxExportRows");
 		try {
 			ReflectionTestUtils.setField(auditTarget, "maxExportRows", 1);
-			mockMvc.perform(get("/api/coordinator/audit/export")
-					.header("Authorization", "Bearer " + coordToken))
+			mockMvc.perform(get("/api/admin/audit/export")
+					.header("Authorization", "Bearer " + adminToken))
 				.andExpect(status().isPayloadTooLarge());
 		} finally {
 			ReflectionTestUtils.setField(auditTarget, "maxExportRows", originalMax);
@@ -694,6 +709,9 @@ class NotificationAndAuditIntegrationTest {
 		user.setEmail(email);
 		user.setPasswordHash(passwordEncoder.encode(rawPassword));
 		user.setRole(role);
+		if (role == Role.COORDINATOR) {
+			user.setAssignedAreaList(List.of("North Ward", "Ward 1", "Ward 2", "East Sector"));
+		}
 		return userRepo.saveAndFlush(user);
 	}
 

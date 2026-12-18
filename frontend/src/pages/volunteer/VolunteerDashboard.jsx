@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bar,
@@ -31,16 +32,17 @@ export default function VolunteerDashboard() {
   const { data, loading, refreshing, error, lastUpdated, refresh } = useDashboardPolling(
     getVolunteerDashboard
   );
+  const [showMoreStats, setShowMoreStats] = useState(false);
 
   const taskDistribution = (data?.taskStatusDistribution || []).filter((item) => item.count > 0);
   const weeklyActivity = data?.weeklyVerifiedDeliveryActivity || [];
+  const nextTask = (data?.tasksRequiringAction || [])[0] || (data?.upcomingTasks || [])[0] || null;
 
   const quickActions = [
-    { label: 'My Assigned Tasks', to: '/volunteer/tasks?status=ASSIGNED', variant: 'primary' },
-    { label: 'Upcoming Tasks', to: '/volunteer/tasks?upcoming=true', variant: 'outline-primary' },
+    { label: 'Review Assigned Tasks', to: '/volunteer/tasks?status=ASSIGNED', variant: 'primary' },
     { label: 'Active Deliveries', to: '/volunteer/tasks?status=PICKED_UP', variant: 'outline-primary' },
-    { label: 'Pending Verification', to: '/volunteer/tasks?status=DELIVERED', variant: 'outline-warning' },
-    { label: 'Completed Deliveries', to: '/volunteer/tasks?status=CONFIRMED', variant: 'outline-success' }
+    { label: 'Awaiting Verification', to: '/volunteer/tasks?status=DELIVERED', variant: 'outline-warning' },
+    { label: 'Delivery History', to: '/volunteer/history', variant: 'outline-success' }
   ];
 
   return (
@@ -48,7 +50,7 @@ export default function VolunteerDashboard() {
       <DashboardHeader
         title="Volunteer Dispatch Dashboard"
         userName={user?.name}
-        roleLabel="VOLUNTEER"
+        roleLabel="Volunteer"
         lastUpdated={lastUpdated}
         refreshing={refreshing}
         onRefresh={refresh}
@@ -60,9 +62,21 @@ export default function VolunteerDashboard() {
         <DashboardLoadingSkeleton />
       ) : data ? (
         <>
-          {/* Summary Cards */}
-          <div className="row g-3 mb-4">
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
+          {nextTask && (
+            <div className="alert alert-primary d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4" role="region" aria-label="Next task action">
+              <div>
+                <strong>Next Operational Step — Task #{nextTask.id}:</strong> {nextTask.resourceName} ({nextTask.allocatedQty}{' '}
+                {nextTask.unit}) &bull; {nextTask.pickupArea} &rarr; {nextTask.deliveryArea}
+              </div>
+              <Link to={`/volunteer/tasks/${nextTask.id}`} className="btn btn-primary btn-sm">
+                Continue Task #{nextTask.id} &rarr;
+              </Link>
+            </div>
+          )}
+
+          {/* Focused 4 Primary Cards */}
+          <div className="row g-3 mb-3">
+            <div className="col-12 col-sm-6 col-xl-3">
               <DashboardStatCard
                 title="New Assignments"
                 value={data.assignedTasks}
@@ -72,27 +86,17 @@ export default function VolunteerDashboard() {
                 actionLabel="Review assigned"
               />
             </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
+            <div className="col-12 col-sm-6 col-xl-3">
               <DashboardStatCard
-                title="Accepted Tasks"
-                value={data.acceptedTasks}
-                subtitle={`Upcoming ${data.upcomingTaskCount}`}
+                title="Active Tasks"
+                value={(data.acceptedTasks ?? 0) + (data.pickedUpTasks ?? 0)}
+                subtitle={`Accepted ${data.acceptedTasks} • Picked Up ${data.pickedUpTasks}`}
                 tone="info"
-                to="/volunteer/tasks?status=ACCEPTED"
-                actionLabel="View accepted"
-              />
-            </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
-              <DashboardStatCard
-                title="Picked-Up Tasks"
-                value={data.pickedUpTasks}
-                subtitle="In transit for delivery"
-                tone="primary"
                 to="/volunteer/tasks?status=PICKED_UP"
-                actionLabel="Active deliveries"
+                actionLabel="Open active tasks"
               />
             </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
+            <div className="col-12 col-sm-6 col-xl-3">
               <DashboardStatCard
                 title="Pending Verification"
                 value={data.pendingDeliveryVerification}
@@ -102,27 +106,62 @@ export default function VolunteerDashboard() {
                 actionLabel="Submit code / proof"
               />
             </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
+            <div className="col-12 col-sm-6 col-xl-3">
               <DashboardStatCard
                 title="Verified Deliveries"
                 value={data.verifiedDeliveries}
-                subtitle={`Declined ${data.declinedTasks}`}
+                subtitle={`Total Tasks ${data.totalTasks}`}
                 tone="success"
                 to="/volunteer/tasks?status=CONFIRMED"
-                actionLabel="Completed tasks"
-              />
-            </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
-              <DashboardStatCard
-                title="Overdue Tasks"
-                value={data.overdueTasks}
-                subtitle={`Total Tasks ${data.totalTasks}`}
-                tone="danger"
-                to="/volunteer/tasks?overdue=true"
-                actionLabel="View overdue"
+                actionLabel="Delivery history"
               />
             </div>
           </div>
+
+          <div className="d-flex justify-content-end mb-3">
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm"
+              onClick={() => setShowMoreStats((prev) => !prev)}
+            >
+              {showMoreStats ? 'Hide Additional Counts' : 'Show More Task Counts'}
+            </button>
+          </div>
+
+          {showMoreStats && (
+            <div className="row g-3 mb-4">
+              <div className="col-12 col-md-4">
+                <DashboardStatCard
+                  title="Accepted Tasks"
+                  value={data.acceptedTasks}
+                  subtitle={`Upcoming ${data.upcomingTaskCount}`}
+                  tone="info"
+                  to="/volunteer/tasks?status=ACCEPTED"
+                  actionLabel="View accepted"
+                />
+              </div>
+              <div className="col-12 col-md-4">
+                <DashboardStatCard
+                  title="Picked-Up Tasks"
+                  value={data.pickedUpTasks}
+                  subtitle="In transit for delivery"
+                  tone="primary"
+                  to="/volunteer/tasks?status=PICKED_UP"
+                  actionLabel="Active deliveries"
+                />
+              </div>
+              <div className="col-12 col-md-4">
+                <DashboardStatCard
+                  title="Overdue Tasks"
+                  value={data.overdueTasks}
+                  subtitle={`Declined ${data.declinedTasks}`}
+                  tone="danger"
+                  to="/volunteer/tasks?overdue=true"
+                  actionLabel="View overdue"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Operational Task Action Priorities (before decorative charts per Section 54) */}
           <div className="row g-3 mb-4">

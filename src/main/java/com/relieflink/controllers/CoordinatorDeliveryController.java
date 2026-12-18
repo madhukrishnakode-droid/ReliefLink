@@ -59,6 +59,7 @@ public class CoordinatorDeliveryController {
 
 	@GetMapping("/deliveries/pending")
 	public ResponseEntity<PagedResponse<DispatchResponse>> getPendingDeliveries(
+			Authentication authentication,
 			@RequestParam(required = false) String search,
 			@RequestParam(required = false) DeliveryVerificationStatus verificationStatus,
 			@RequestParam(required = false) VerificationMethod verificationMethod,
@@ -74,6 +75,7 @@ public class CoordinatorDeliveryController {
 			@RequestParam(defaultValue = "deliveredAt,asc") String sort) {
 		return ResponseEntity.ok(
 			deliveryProofService.getCoordinatorDeliveries(
+				authentication.getName(),
 				true,
 				search,
 				verificationStatus,
@@ -96,6 +98,7 @@ public class CoordinatorDeliveryController {
 
 	@GetMapping("/deliveries")
 	public ResponseEntity<PagedResponse<DispatchResponse>> getCoordinatorDeliveries(
+			Authentication authentication,
 			@RequestParam(required = false) String search,
 			@RequestParam(required = false) DeliveryVerificationStatus verificationStatus,
 			@RequestParam(required = false) VerificationMethod verificationMethod,
@@ -113,6 +116,7 @@ public class CoordinatorDeliveryController {
 			@RequestParam(defaultValue = "deliveredAt,desc") String sort) {
 		return ResponseEntity.ok(
 			deliveryProofService.getCoordinatorDeliveries(
+				authentication.getName(),
 				false,
 				search,
 				verificationStatus,
@@ -134,8 +138,12 @@ public class CoordinatorDeliveryController {
 	}
 
 	@GetMapping("/deliveries/{dispatchId}")
-	public ResponseEntity<DeliveryDetailsDTO> getDeliveryDetails(@PathVariable Long dispatchId) {
-		return ResponseEntity.ok(deliveryProofService.getCoordinatorDeliveryDetails(dispatchId));
+	public ResponseEntity<DeliveryDetailsDTO> getDeliveryDetails(
+			@PathVariable Long dispatchId,
+			Authentication authentication) {
+		return ResponseEntity.ok(
+			deliveryProofService.getCoordinatorDeliveryDetails(authentication.getName(), dispatchId)
+		);
 	}
 
 	@PatchMapping("/deliveries/{dispatchId}/confirm")

@@ -99,26 +99,26 @@ public class NotificationScheduler {
 	public int processScheduledNotifications(LocalDateTime now) {
 		int effectiveBatch = Math.max(1, batchSize);
 		PageRequest limit = PageRequest.of(0, effectiveBatch);
-		List<User> coordinators = recipientService.getAllCoordinators();
 		int created = 0;
 
-		created += processExpiringNeeds(now, limit, coordinators);
+		created += processExpiringNeeds(now, limit);
 		created += processExpiringOffers(now, limit);
 		created += processPickupReminders(now, limit);
 		created += processDeliveryReminders(now, limit);
-		created += processOverdueTasks(now, limit, coordinators);
-		created += processVerificationOverdueTasks(now, limit, coordinators);
+		created += processOverdueTasks(now, limit);
+		created += processVerificationOverdueTasks(now, limit);
 		return created;
 	}
 
-	private int processExpiringNeeds(LocalDateTime now, PageRequest limit, List<User> coordinators) {
-		if (coordinators.isEmpty()) {
-			return 0;
-		}
+	private int processExpiringNeeds(LocalDateTime now, PageRequest limit) {
 		LocalDateTime cutoff = now.plusHours(Math.max(1, expiryReminderHours));
 		List<AidNeed> needs = aidNeedRepo.findExpiringSoonNeeds(EXPIRING_NEED_STATUSES, now, cutoff, limit);
 		int created = 0;
 		for (AidNeed need : needs) {
+			List<User> coordinators = recipientService.getCoordinatorsForArea(need.getArea());
+			if (coordinators.isEmpty()) {
+				continue;
+			}
 			String eventKey = "NEED_EXPIRING:" + need.getId() + ":" + need.getValidUntil().toLocalDate();
 			String title = "Community need approaching expiry";
 			String msg = "Need #" + need.getId() + " (" + need.getCategory() + ", " + need.getArea()
@@ -231,7 +231,7 @@ public class NotificationScheduler {
 		return created;
 	}
 
-	private int processOverdueTasks(LocalDateTime now, PageRequest limit, List<User> coordinators) {
+	private int processOverdueTasks(LocalDateTime now, PageRequest limit) {
 		List<DispatchTask> tasks = dispatchTaskRepo.findOverdueTasksBatch(DispatchSupport.ACTIVE_DISPATCH_STATUSES, now, limit);
 		long cooldown = Math.max(1, overdueCooldownHours);
 		int created = 0;
@@ -261,7 +261,7 @@ public class NotificationScheduler {
 			}
 
 			String coordKey = "TASK_OVERDUE:" + task.getId() + ":coord:b" + bucket;
-			for (User coordinator : coordinators) {
+			for (User coordinator : recipientService.getCoordinatorsForArea(task.getAllocation().getNeed().getArea())) {
 				if (notificationService.tryCreateReminderNotification(
 					coordinator,
 					NotificationType.TASK_OVERDUE,
@@ -279,16 +279,17 @@ public class NotificationScheduler {
 		return created;
 	}
 
-	private int processVerificationOverdueTasks(LocalDateTime now, PageRequest limit, List<User> coordinators) {
-		if (coordinators.isEmpty()) {
-			return 0;
-		}
+	private int processVerificationOverdueTasks(LocalDateTime now, PageRequest limit) {
 		long thresholdHours = Math.max(1, verificationReminderHours);
 		long cooldown = Math.max(1, overdueCooldownHours);
 		LocalDateTime cutoff = now.minusHours(thresholdHours);
 		List<DispatchTask> tasks = dispatchTaskRepo.findVerificationOverdueTasksBatch(cutoff, limit);
 		int created = 0;
 		for (DispatchTask task : tasks) {
+			List<User> coordinators = recipientService.getCoordinatorsForArea(task.getAllocation().getNeed().getArea());
+			if (coordinators.isEmpty()) {
+				continue;
+			}
 			long hoursSinceDelivery = Math.max(thresholdHours, Duration.between(task.getDeliveredAt(), now).toHours());
 			long bucket = (hoursSinceDelivery - thresholdHours) / cooldown;
 			String eventKey = "VERIFICATION_OVERDUE:" + task.getId() + ":b" + bucket;

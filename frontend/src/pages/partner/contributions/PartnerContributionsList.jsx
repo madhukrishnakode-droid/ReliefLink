@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getPartnerContributions } from '../../../api/deliveryApi';
+import { ContributionTrackingTabs } from '../../../components/layout/WorkspaceTabs';
 import { RESOURCE_CATEGORIES } from '../../../utils/constants';
 
 function formatDateTime(value) {
@@ -57,7 +58,9 @@ export default function PartnerContributionsList() {
   const contributions = pageData?.content || [];
 
   return (
-    <div className="card shadow-sm">
+    <>
+      <ContributionTrackingTabs />
+      <div className="card shadow-sm border-0">
       <div className="card-body p-4">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
@@ -220,5 +223,6 @@ export default function PartnerContributionsList() {
         ) : null}
       </div>
     </div>
+    </>
   );
 }

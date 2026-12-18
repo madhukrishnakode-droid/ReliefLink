@@ -53,6 +53,7 @@ public class AidNeedController {
 
 	@GetMapping
 	public ResponseEntity<PagedResponse<NeedDTO>> getNeeds(
+			Authentication authentication,
 			@RequestParam(required = false) String search,
 			@RequestParam(required = false) String category,
 			@RequestParam(required = false) UrgencyLevel urgency,
@@ -65,13 +66,26 @@ public class AidNeedController {
 			@RequestParam(defaultValue = "10") int size,
 			@RequestParam(defaultValue = "createdAt,desc") String sort) {
 		return ResponseEntity.ok(
-			aidNeedService.getNeeds(search, category, urgency, status, area, from, to, activeOnly, page, size, sort)
+			aidNeedService.getNeeds(
+				authentication.getName(),
+				search,
+				category,
+				urgency,
+				status,
+				area,
+				from,
+				to,
+				activeOnly,
+				page,
+				size,
+				sort
+			)
 		);
 	}
 
 	@GetMapping("/{id}")
-	public ResponseEntity<NeedDetailsDTO> getNeedById(@PathVariable Long id) {
-		return ResponseEntity.ok(aidNeedService.getNeedById(id));
+	public ResponseEntity<NeedDetailsDTO> getNeedById(@PathVariable Long id, Authentication authentication) {
+		return ResponseEntity.ok(aidNeedService.getNeedById(authentication.getName(), id));
 	}
 
 	@PutMapping("/{id}")

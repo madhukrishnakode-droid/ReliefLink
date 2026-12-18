@@ -86,6 +86,7 @@ class PartnerOrganizationIntegrationTest {
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
+	private String adminToken;
 	private String coordToken;
 	private String partnerToken;
 	private String secondPartnerToken;
@@ -103,11 +104,13 @@ class PartnerOrganizationIntegrationTest {
 		partnerRepo.deleteAll();
 		userRepo.deleteAll();
 
+		createUser("Platform Admin", "admin@relieflink.org", "AdminPass123!", Role.ADMIN);
 		createUser("Lead Coordinator", "coord@relieflink.org", "CoordPass123!", Role.COORDINATOR);
 		createUser("Partner One", "partner1@relieflink.org", "PartnerPass123!", Role.PARTNER);
 		createUser("Partner Two", "partner2@relieflink.org", "PartnerPass123!", Role.PARTNER);
 		createUser("Field Volunteer", "volunteer@relieflink.org", "VolunteerPass123!", Role.VOLUNTEER);
 
+		adminToken = login("admin@relieflink.org", "AdminPass123!");
 		coordToken = login("coord@relieflink.org", "CoordPass123!");
 		partnerToken = login("partner1@relieflink.org", "PartnerPass123!");
 		secondPartnerToken = login("partner2@relieflink.org", "PartnerPass123!");
@@ -248,15 +251,30 @@ class PartnerOrganizationIntegrationTest {
 			.andExpect(jsonPath("$.name").value("Care Network Updated"))
 			.andExpect(jsonPath("$.verificationStatus").value("PENDING"));
 
-		// Coordinator approves -> VERIFIED
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/approve")
+		// Coordinator cannot approve or access PENDING org -> 403/404; Admin approves -> VERIFIED
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/approve")
 				.header("Authorization", "Bearer " + coordToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"remarks\":\"Unauthorized\"}"))
+			.andExpect(status().isForbidden());
+		mockMvc.perform(get("/api/coordinator/partners/" + orgId)
+				.header("Authorization", "Bearer " + coordToken))
+			.andExpect(status().isForbidden());
+
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/approve")
+				.header("Authorization", "Bearer " + adminToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"remarks\":\"Verified documents\"}"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.verificationStatus").value("VERIFIED"))
-			.andExpect(jsonPath("$.verifiedByEmail").value("coord@relieflink.org"))
+			.andExpect(jsonPath("$.verifiedByEmail").value("admin@relieflink.org"))
 			.andExpect(jsonPath("$.verifiedAt").isNotEmpty());
+
+		// Coordinator can view VERIFIED partner read-only
+		mockMvc.perform(get("/api/coordinator/partners/" + orgId)
+				.header("Authorization", "Bearer " + coordToken))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));
 
 		// Verified organization cannot change identity fields (name/type/area) -> 409
 		mockMvc.perform(put("/api/partners/me")
@@ -296,26 +314,29 @@ class PartnerOrganizationIntegrationTest {
 				.header("Authorization", "Bearer " + partnerToken))
 			.andExpect(status().isConflict());
 
-		// Partner self-approval & Volunteer verification denied -> 403
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/approve")
+		// Partner self-approval, Coordinator & Volunteer verification denied -> 403
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/approve")
 				.header("Authorization", "Bearer " + partnerToken))
 			.andExpect(status().isForbidden());
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/reject")
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/approve")
+				.header("Authorization", "Bearer " + coordToken))
+			.andExpect(status().isForbidden());
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/reject")
 				.header("Authorization", "Bearer " + volunteerToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"reason\":\"No permission\"}"))
 			.andExpect(status().isForbidden());
 
 		// Rejection without reason fails -> 400
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/reject")
-				.header("Authorization", "Bearer " + coordToken)
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/reject")
+				.header("Authorization", "Bearer " + adminToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"reason\":\"   \"}"))
 			.andExpect(status().isBadRequest());
 
-		// Coordinator rejects with reason -> 200 REJECTED
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/reject")
-				.header("Authorization", "Bearer " + coordToken)
+		// Admin rejects with reason -> 200 REJECTED
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/reject")
+				.header("Authorization", "Bearer " + adminToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"reason\":\"Incomplete service area details\"}"))
 			.andExpect(status().isOk())
@@ -323,8 +344,8 @@ class PartnerOrganizationIntegrationTest {
 			.andExpect(jsonPath("$.verificationRemarks").value("Incomplete service area details"));
 
 		// Approving a REJECTED org directly fails -> 409
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/approve")
-				.header("Authorization", "Bearer " + coordToken))
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/approve")
+				.header("Authorization", "Bearer " + adminToken))
 			.andExpect(status().isConflict());
 
 		// Partner updates REJECTED org -> stays REJECTED until resubmission
@@ -348,14 +369,14 @@ class PartnerOrganizationIntegrationTest {
 			.andExpect(jsonPath("$.verificationStatus").value("PENDING"))
 			.andExpect(jsonPath("$.verificationRemarks").doesNotExist());
 
-		// Coordinator approves after resubmission -> VERIFIED; duplicate approval fails -> 409
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/approve")
-				.header("Authorization", "Bearer " + coordToken))
+		// Admin approves after resubmission -> VERIFIED; duplicate approval fails -> 409
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/approve")
+				.header("Authorization", "Bearer " + adminToken))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));
 
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/approve")
-				.header("Authorization", "Bearer " + coordToken))
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/approve")
+				.header("Authorization", "Bearer " + adminToken))
 			.andExpect(status().isConflict());
 
 		// VERIFIED cannot resubmit -> 409
@@ -382,9 +403,9 @@ class PartnerOrganizationIntegrationTest {
 
 		PartnerOrganization staleSnapshot = partnerRepo.findById(orgId).orElseThrow();
 
-		// Coordinator 1 approves via API (increments @Version in DB)
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/approve")
-				.header("Authorization", "Bearer " + coordToken))
+		// Admin 1 approves via API (increments @Version in DB)
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/approve")
+				.header("Authorization", "Bearer " + adminToken))
 			.andExpect(status().isOk());
 
 		// Stale entity save simulates concurrent second coordinator transaction
@@ -406,8 +427,8 @@ class PartnerOrganizationIntegrationTest {
 			.isInstanceOf(AccessDeniedException.class);
 
 		// REJECTED -> denied
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/reject")
-				.header("Authorization", "Bearer " + coordToken)
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/reject")
+				.header("Authorization", "Bearer " + adminToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"reason\":\"Needs correction\"}"))
 			.andExpect(status().isOk());
@@ -418,8 +439,8 @@ class PartnerOrganizationIntegrationTest {
 		mockMvc.perform(post("/api/partners/me/resubmit")
 				.header("Authorization", "Bearer " + partnerToken))
 			.andExpect(status().isOk());
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/approve")
-				.header("Authorization", "Bearer " + coordToken))
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/approve")
+				.header("Authorization", "Bearer " + adminToken))
 			.andExpect(status().isOk());
 
 		PartnerOrganization verified = partnerVerificationService.requireVerifiedPartner("partner1@relieflink.org");
@@ -428,25 +449,25 @@ class PartnerOrganizationIntegrationTest {
 	}
 
 	@Test
-	void coordinatorListSupportsSearchFiltersPaginationSortingAndAuthorization() throws Exception {
+	void adminAndCoordinatorListsSupportSearchFiltersPaginationSortingAndAuthorization() throws Exception {
 		long org1 = registerPartnerOrg(partnerToken, "Alpha Relief", "NGO", "North Valley");
 		registerPartnerOrg(secondPartnerToken, "Beta Medical", "Healthcare Organization", "South Coast");
 
-		mockMvc.perform(patch("/api/coordinator/partners/" + org1 + "/approve")
-				.header("Authorization", "Bearer " + coordToken))
+		mockMvc.perform(patch("/api/admin/partners/" + org1 + "/approve")
+				.header("Authorization", "Bearer " + adminToken))
 			.andExpect(status().isOk());
 
-		// Search by name
-		mockMvc.perform(get("/api/coordinator/partners")
-				.header("Authorization", "Bearer " + coordToken)
+		// Admin search by name
+		mockMvc.perform(get("/api/admin/partners")
+				.header("Authorization", "Bearer " + adminToken)
 				.param("search", "alpha"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.totalElements").value(1))
 			.andExpect(jsonPath("$.content[0].name").value("Alpha Relief"));
 
-		// Filter by status, type, and area
-		mockMvc.perform(get("/api/coordinator/partners")
-				.header("Authorization", "Bearer " + coordToken)
+		// Admin filter by status, type, and area
+		mockMvc.perform(get("/api/admin/partners")
+				.header("Authorization", "Bearer " + adminToken)
 				.param("status", "PENDING")
 				.param("type", "Healthcare Organization")
 				.param("area", "South"))
@@ -454,9 +475,9 @@ class PartnerOrganizationIntegrationTest {
 			.andExpect(jsonPath("$.totalElements").value(1))
 			.andExpect(jsonPath("$.content[0].name").value("Beta Medical"));
 
-		// Pagination and sorting
-		mockMvc.perform(get("/api/coordinator/partners")
-				.header("Authorization", "Bearer " + coordToken)
+		// Admin pagination and sorting
+		mockMvc.perform(get("/api/admin/partners")
+				.header("Authorization", "Bearer " + adminToken)
 				.param("page", "0")
 				.param("size", "1")
 				.param("sort", "name,asc"))
@@ -466,12 +487,22 @@ class PartnerOrganizationIntegrationTest {
 			.andExpect(jsonPath("$.content[0].name").value("Alpha Relief"));
 
 		// Invalid sort field -> 400
-		mockMvc.perform(get("/api/coordinator/partners")
-				.header("Authorization", "Bearer " + coordToken)
+		mockMvc.perform(get("/api/admin/partners")
+				.header("Authorization", "Bearer " + adminToken)
 				.param("sort", "passwordHash,asc"))
 			.andExpect(status().isBadRequest());
 
+		// Coordinator /api/coordinator/partners sees ONLY VERIFIED organizations (Beta Medical PENDING excluded)
+		mockMvc.perform(get("/api/coordinator/partners")
+				.header("Authorization", "Bearer " + coordToken))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.totalElements").value(1))
+			.andExpect(jsonPath("$.content[0].name").value("Alpha Relief"));
+
 		// Unauthorized roles -> 403 / 401
+		mockMvc.perform(get("/api/admin/partners")
+				.header("Authorization", "Bearer " + coordToken))
+			.andExpect(status().isForbidden());
 		mockMvc.perform(get("/api/coordinator/partners")
 				.header("Authorization", "Bearer " + partnerToken))
 			.andExpect(status().isForbidden());

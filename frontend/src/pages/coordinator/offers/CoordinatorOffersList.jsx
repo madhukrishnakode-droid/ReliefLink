@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getCoordinatorOffers } from '../../../api/offerApi';
 import OfferStatusBadge from '../../../components/OfferStatusBadge';
+import { ResourceMatchingTabs } from '../../../components/layout/WorkspaceTabs';
 import {
   MEASUREMENT_UNITS,
   OFFER_STATUSES,
@@ -99,7 +100,9 @@ export default function CoordinatorOffersList() {
   };
 
   return (
-    <div className="card shadow-sm">
+    <>
+      <ResourceMatchingTabs />
+      <div className="card shadow-sm border-0">
       <div className="card-body p-4">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
@@ -339,5 +342,6 @@ export default function CoordinatorOffersList() {
         )}
       </div>
     </div>
+    </>
   );
 }

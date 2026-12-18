@@ -36,14 +36,14 @@ export async function getOrganizationById(id) {
 }
 
 export async function approveOrganization(id, remarks = '') {
-  const response = await axiosInstance.patch(`/api/coordinator/partners/${id}/approve`, {
+  const response = await axiosInstance.patch(`/api/admin/partners/${id}/approve`, {
     remarks: remarks?.trim() || null
   });
   return response.data;
 }
 
 export async function rejectOrganization(id, reason) {
-  const response = await axiosInstance.patch(`/api/coordinator/partners/${id}/reject`, {
+  const response = await axiosInstance.patch(`/api/admin/partners/${id}/reject`, {
     reason
   });
   return response.data;

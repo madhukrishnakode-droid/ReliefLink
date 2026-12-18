@@ -123,6 +123,7 @@ class DeliveryAndFulfilmentIntegrationTest {
 	private User volunteer1;
 	private User volunteer2;
 
+	private String adminToken;
 	private String coordinatorToken;
 	private String partnerToken;
 	private String otherPartnerToken;
@@ -141,12 +142,14 @@ class DeliveryAndFulfilmentIntegrationTest {
 		partnerRepo.deleteAll();
 		userRepo.deleteAll();
 
+		createUser("Platform Admin", "admin.m8@relieflink.org", "Pass@1234", Role.ADMIN);
 		coordinator = createUser("Field Coordinator", "coord.m8@relieflink.org", "Pass@1234", Role.COORDINATOR);
 		partnerUser = createUser("Relief Partner", "partner.m8@relieflink.org", "Pass@1234", Role.PARTNER);
 		otherPartnerUser = createUser("Other Partner", "other.m8@relieflink.org", "Pass@1234", Role.PARTNER);
 		volunteer1 = createUser("Volunteer One", "vol1.m8@relieflink.org", "Pass@1234", Role.VOLUNTEER);
 		volunteer2 = createUser("Volunteer Two", "vol2.m8@relieflink.org", "Pass@1234", Role.VOLUNTEER);
 
+		adminToken = login("admin.m8@relieflink.org", "Pass@1234");
 		coordinatorToken = login("coord.m8@relieflink.org", "Pass@1234");
 		partnerToken = login("partner.m8@relieflink.org", "Pass@1234");
 		otherPartnerToken = login("other.m8@relieflink.org", "Pass@1234");
@@ -171,9 +174,9 @@ class DeliveryAndFulfilmentIntegrationTest {
 			.andReturn();
 		long orgId = objectMapper.readTree(orgRes.getResponse().getContentAsString()).get("id").asLong();
 
-		// 2. Coordinator verifies organization
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/approve")
-				.header("Authorization", "Bearer " + coordinatorToken)
+		// 2. Admin verifies organization
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/approve")
+				.header("Authorization", "Bearer " + adminToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"remarks\":\"Verified for operations\"}"))
 			.andExpect(status().isOk())
@@ -809,6 +812,9 @@ class DeliveryAndFulfilmentIntegrationTest {
 		user.setEmail(email);
 		user.setPasswordHash(passwordEncoder.encode(rawPassword));
 		user.setRole(role);
+		if (role == Role.COORDINATOR) {
+			user.setAssignedAreaList(List.of("East Coastal Ward", "Central Hub", "West Sector", "South Ward", "East Ward"));
+		}
 		return userRepo.save(user);
 	}
 

@@ -67,29 +67,46 @@ class DataInitializerTest {
 	}
 
 	@Test
-	void provisionsCoordinatorWhenConfiguredAndDoesNotOverwriteExisting() {
+	void provisionsAdminAndCoordinatorWhenConfiguredAndDoesNotOverwriteExisting() {
+		ReflectionTestUtils.setField(initializer, "adminName", "Platform Admin");
+		ReflectionTestUtils.setField(initializer, "adminEmail", "Seed.Admin@ReliefLink.org");
+		ReflectionTestUtils.setField(initializer, "adminPassword", "AdminSeed123!");
 		ReflectionTestUtils.setField(initializer, "coordinatorName", "Lead Coordinator");
 		ReflectionTestUtils.setField(initializer, "coordinatorEmail", "Seed.Coord@ReliefLink.org");
 		ReflectionTestUtils.setField(initializer, "coordinatorPassword", "SeedPass123!");
+		ReflectionTestUtils.setField(initializer, "coordinatorAreas", "North District, Central Hub");
 
 		initializer.run();
+
+		User createdAdmin = userRepo.findByEmail("seed.admin@relieflink.org").orElseThrow();
+		assertThat(createdAdmin.getRole()).isEqualTo(Role.ADMIN);
+		assertThat(createdAdmin.getName()).isEqualTo("Platform Admin");
+		assertThat(createdAdmin.isActive()).isTrue();
+		assertThat(passwordEncoder.matches("AdminSeed123!", createdAdmin.getPasswordHash())).isTrue();
 
 		User created = userRepo.findByEmail("seed.coord@relieflink.org").orElseThrow();
 		assertThat(created.getRole()).isEqualTo(Role.COORDINATOR);
 		assertThat(created.getName()).isEqualTo("Lead Coordinator");
+		assertThat(created.getAssignedAreaList()).containsExactly("North District", "Central Hub");
 		assertThat(passwordEncoder.matches("SeedPass123!", created.getPasswordHash())).isTrue();
 
 		String originalHash = created.getPasswordHash();
+		String originalAdminHash = createdAdmin.getPasswordHash();
+		ReflectionTestUtils.setField(initializer, "adminPassword", "DifferentAdmin999!");
 		ReflectionTestUtils.setField(initializer, "coordinatorPassword", "DifferentPass999!");
 		initializer.run();
 
 		User preserved = userRepo.findByEmail("seed.coord@relieflink.org").orElseThrow();
-		assertThat(userRepo.count()).isEqualTo(1);
+		User preservedAdmin = userRepo.findByEmail("seed.admin@relieflink.org").orElseThrow();
+		assertThat(userRepo.count()).isEqualTo(2);
 		assertThat(preserved.getPasswordHash()).isEqualTo(originalHash);
+		assertThat(preservedAdmin.getPasswordHash()).isEqualTo(originalAdminHash);
 	}
 
 	@Test
 	void skipsProvisioningWhenCredentialsAreBlank() {
+		ReflectionTestUtils.setField(initializer, "adminEmail", "");
+		ReflectionTestUtils.setField(initializer, "adminPassword", "");
 		ReflectionTestUtils.setField(initializer, "coordinatorEmail", "");
 		ReflectionTestUtils.setField(initializer, "coordinatorPassword", "");
 

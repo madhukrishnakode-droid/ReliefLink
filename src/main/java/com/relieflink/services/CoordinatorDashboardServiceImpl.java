@@ -95,11 +95,54 @@ public class CoordinatorDashboardServiceImpl implements CoordinatorDashboardServ
 		LocalDateTime now = LocalDateTime.now();
 		LocalDateTime expiringSoonCutoff = now.plusHours(48);
 
+		User coordinator = loadCoordinator(coordinatorEmail);
+		List<String> assignedAreas = coordinator.getAssignedAreaList();
+		List<String> assignedAreaKeys = com.relieflink.models.CoordinatorAreaSupport.normalizedAreaKeys(coordinator);
+
 		CoordinatorDashboardDTO dto = new CoordinatorDashboardDTO();
 		dto.setGeneratedAt(now);
+		dto.setAssignedAreas(assignedAreas);
+		dto.setAreasAssigned(!assignedAreaKeys.isEmpty());
 
-		// 1. Need lifecycle counts & fulfilment metrics
-		NeedMetrics needMetrics = computeNeedMetrics(now, expiringSoonCutoff);
+		if (assignedAreaKeys.isEmpty()) {
+			dto.setAverageVerifiedFulfilmentPercentage(null);
+			dto.setFullyFulfilledNeedRate(null);
+			dto.setNeedStatusDistribution(List.of(
+				new StatusCountDTO(NeedStatus.PENDING.name(), "Pending", 0L),
+				new StatusCountDTO(NeedStatus.OPEN.name(), "Open", 0L),
+				new StatusCountDTO(NeedStatus.PARTIALLY_FULFILLED.name(), "Partially Fulfilled", 0L),
+				new StatusCountDTO(NeedStatus.FULFILLED.name(), "Fulfilled", 0L),
+				new StatusCountDTO(NeedStatus.EXPIRED.name(), "Expired", 0L),
+				new StatusCountDTO(NeedStatus.REJECTED.name(), "Rejected", 0L),
+				new StatusCountDTO(NeedStatus.CANCELLED.name(), "Cancelled", 0L)
+			));
+			List<CategoryFulfilmentDTO> emptyCategories = new ArrayList<>();
+			for (ResourceCategory cat : ResourceCategory.values()) {
+				emptyCategories.add(new CategoryFulfilmentDTO(cat.name(), 0L, 0L, 0L, null));
+			}
+			dto.setCategoryFulfilment(emptyCategories);
+			dto.setAreaFulfilment(List.of());
+			dto.setUrgentNeeds(List.of());
+			dto.setRecentOverdueTasks(List.of());
+			dto.setRecentPendingDeliveries(List.of());
+			dto.setAttentionItems(List.of());
+			dto.setRecentActivities(List.of());
+			return dto;
+		}
+
+		java.util.Set<String> areaKeySet = new java.util.HashSet<>(assignedAreaKeys);
+		List<AidNeed> scopedNeeds = aidNeedRepo.findAllOrderByCreatedAtDesc().stream()
+			.filter(n -> areaKeySet.contains(com.relieflink.models.CoordinatorAreaSupport.normalizeKey(n.getArea())))
+			.toList();
+		List<com.relieflink.models.Allocation> scopedAllocations = allocationRepo.findAllWithDetailsForReports().stream()
+			.filter(a -> areaKeySet.contains(com.relieflink.models.CoordinatorAreaSupport.normalizeKey(a.getNeed().getArea())))
+			.toList();
+		List<DispatchTask> scopedDispatches = dispatchTaskRepo.findAllWithDetailsForReports().stream()
+			.filter(d -> areaKeySet.contains(com.relieflink.models.CoordinatorAreaSupport.normalizeKey(d.getAllocation().getNeed().getArea())))
+			.toList();
+
+		// 1. Need lifecycle counts & fulfilment metrics (area-scoped)
+		NeedMetrics needMetrics = computeNeedMetrics(scopedNeeds, now, expiringSoonCutoff);
 		dto.setTotalNeeds(needMetrics.totalNeeds);
 		dto.setPendingNeeds(needMetrics.pendingCount);
 		dto.setOpenNeeds(needMetrics.activeOpenNeedsCount);
@@ -115,7 +158,7 @@ public class CoordinatorDashboardServiceImpl implements CoordinatorDashboardServ
 		dto.setCategoryFulfilment(needMetrics.categoryFulfilment);
 		dto.setAreaFulfilment(needMetrics.areaFulfilment);
 
-		// 2. Resource Offer metrics (respecting partner verification, availability window, remaining qty)
+		// 2. Resource Offer metrics (compatible verified partner supply available for matching)
 		OfferMetrics offerMetrics = computeOfferMetrics(now, expiringSoonCutoff);
 		dto.setTotalOffers(offerMetrics.totalOffers);
 		dto.setAvailableOffers(offerMetrics.availableOffers);
@@ -124,8 +167,11 @@ public class CoordinatorDashboardServiceImpl implements CoordinatorDashboardServ
 		dto.setExpiredOffers(offerMetrics.expiredOffers);
 		dto.setWithdrawnOffers(offerMetrics.withdrawnOffers);
 
-		// 3. Allocation metrics
-		Map<AllocationStatus, Long> allocCounts = toEnumCountMap(allocationRepo.countGroupedByStatus(), AllocationStatus.class);
+		// 3. Allocation metrics (area-scoped)
+		Map<AllocationStatus, Long> allocCounts = new EnumMap<>(AllocationStatus.class);
+		for (com.relieflink.models.Allocation alloc : scopedAllocations) {
+			allocCounts.merge(alloc.getStatus(), 1L, Long::sum);
+		}
 		long reservedAlloc = allocCounts.getOrDefault(AllocationStatus.RESERVED, 0L)
 			+ allocCounts.getOrDefault(AllocationStatus.PROPOSED, 0L)
 			+ allocCounts.getOrDefault(AllocationStatus.CONFIRMED, 0L);
@@ -141,25 +187,44 @@ public class CoordinatorDashboardServiceImpl implements CoordinatorDashboardServ
 		dto.setFulfilledAllocations(fulfilledAlloc);
 		dto.setCancelledAllocations(cancelledAlloc);
 
-		// 4. Partner organization metrics
+		// 4. Partner organization metrics (read-only VERIFIED partner visibility for coordinators)
 		Map<VerificationStatus, Long> partnerCounts = toEnumCountMap(partnerRepo.countGroupedByVerificationStatus(), VerificationStatus.class);
-		long pendingPartners = partnerCounts.getOrDefault(VerificationStatus.PENDING, 0L);
 		long verifiedPartners = partnerCounts.getOrDefault(VerificationStatus.VERIFIED, 0L);
-		long rejectedPartners = partnerCounts.getOrDefault(VerificationStatus.REJECTED, 0L);
-		dto.setTotalPartners(pendingPartners + verifiedPartners + rejectedPartners);
+		dto.setTotalPartners(verifiedPartners);
 		dto.setVerifiedPartners(verifiedPartners);
-		dto.setPendingPartners(pendingPartners);
-		dto.setRejectedPartners(rejectedPartners);
+		dto.setPendingPartners(0L);
+		dto.setRejectedPartners(0L);
 
-		// 5. Volunteer & Dispatch metrics
-		dto.setTotalVolunteers(userRepo.countByRole(Role.VOLUNTEER));
-		dto.setActiveVolunteers(dispatchTaskRepo.countDistinctVolunteersByStatusIn(DispatchSupport.ACTIVE_DISPATCH_STATUSES));
-		dto.setAcceptedVolunteerCount(dispatchTaskRepo.countDistinctVolunteersByStatusIn(List.of(DispatchStatus.ACCEPTED)));
-		dto.setInProgressVolunteerCount(dispatchTaskRepo.countDistinctVolunteersByStatusIn(
-			List.of(DispatchStatus.ACCEPTED, DispatchStatus.PICKED_UP)
-		));
+		// 5. Volunteer & Dispatch metrics (area-scoped dispatch activity)
+		dto.setTotalVolunteers(userRepo.countByRoleAndActiveTrue(Role.VOLUNTEER));
+		java.util.Set<Long> activeVolIds = new java.util.HashSet<>();
+		java.util.Set<Long> acceptedVolIds = new java.util.HashSet<>();
+		java.util.Set<Long> inProgressVolIds = new java.util.HashSet<>();
+		Map<DispatchStatus, Long> dispatchCounts = new EnumMap<>(DispatchStatus.class);
+		long overdueTasks = 0L;
+		for (DispatchTask task : scopedDispatches) {
+			dispatchCounts.merge(task.getStatus(), 1L, Long::sum);
+			if (DispatchSupport.isOverdue(task, now)) {
+				overdueTasks++;
+			}
+			if (task.getVolunteer() != null) {
+				Long vId = task.getVolunteer().getId();
+				if (DispatchSupport.ACTIVE_DISPATCH_STATUSES.contains(task.getStatus())) {
+					activeVolIds.add(vId);
+				}
+				if (task.getStatus() == DispatchStatus.ACCEPTED) {
+					acceptedVolIds.add(vId);
+					inProgressVolIds.add(vId);
+				}
+				if (task.getStatus() == DispatchStatus.PICKED_UP) {
+					inProgressVolIds.add(vId);
+				}
+			}
+		}
+		dto.setActiveVolunteers(activeVolIds.size());
+		dto.setAcceptedVolunteerCount(acceptedVolIds.size());
+		dto.setInProgressVolunteerCount(inProgressVolIds.size());
 
-		Map<DispatchStatus, Long> dispatchCounts = toEnumCountMap(dispatchTaskRepo.countGroupedByStatus(), DispatchStatus.class);
 		long assignedTasks = dispatchCounts.getOrDefault(DispatchStatus.ASSIGNED, 0L)
 			+ dispatchCounts.getOrDefault(DispatchStatus.PENDING, 0L);
 		long acceptedTasks = dispatchCounts.getOrDefault(DispatchStatus.ACCEPTED, 0L);
@@ -168,7 +233,6 @@ public class CoordinatorDashboardServiceImpl implements CoordinatorDashboardServ
 		long confirmedTasks = dispatchCounts.getOrDefault(DispatchStatus.CONFIRMED, 0L);
 		long declinedTasks = dispatchCounts.getOrDefault(DispatchStatus.DECLINED, 0L);
 		long cancelledTasks = dispatchCounts.getOrDefault(DispatchStatus.CANCELLED, 0L);
-		long overdueTasks = dispatchTaskRepo.countOverdueTasks(DispatchSupport.ACTIVE_DISPATCH_STATUSES, now);
 
 		dto.setAssignedTasks(assignedTasks);
 		dto.setAcceptedTasks(acceptedTasks);
@@ -179,8 +243,8 @@ public class CoordinatorDashboardServiceImpl implements CoordinatorDashboardServ
 		dto.setCancelledTasks(cancelledTasks);
 		dto.setOverdueTasks(overdueTasks);
 
-		// 6. Distinct Delivery Verification counts
-		VerificationMetrics verifMetrics = computeVerificationMetrics();
+		// 6. Distinct Delivery Verification counts (area-scoped)
+		VerificationMetrics verifMetrics = computeVerificationMetrics(scopedDispatches);
 		dto.setPendingDeliveryVerification(verifMetrics.pendingVerification);
 		dto.setAwaitingAcknowledgementDeliveries(verifMetrics.awaitingAck);
 		dto.setUnderReviewDeliveries(verifMetrics.underReview);
@@ -188,35 +252,38 @@ public class CoordinatorDashboardServiceImpl implements CoordinatorDashboardServ
 		dto.setUnresolvedDeliveryDiscrepancies(verifMetrics.unresolvedDiscrepancies);
 		dto.setVerifiedDeliveries(verifMetrics.verifiedDeliveries);
 
-		// 7. Limited operational previews (max 5 each)
-		List<NeedDTO> urgentNeeds = aidNeedRepo.findTopUrgentActiveNeeds(
-				ACTIVE_OPEN_NEED_STATUSES,
-				now,
-				PageRequest.of(0, PREVIEW_LIMIT)
-			).stream()
+		// 7. Limited operational previews (area-scoped, max 5 each)
+		List<NeedDTO> urgentNeeds = scopedNeeds.stream()
+			.filter(n -> ACTIVE_OPEN_NEED_STATUSES.contains(n.getStatus())
+				&& (n.getValidUntil() == null || n.getValidUntil().isAfter(now)))
+			.sorted(Comparator.comparingInt((AidNeed n) -> urgencyRank(n.getUrgency())).reversed()
+				.thenComparing(AidNeed::getValidUntil, Comparator.nullsLast(Comparator.naturalOrder()))
+				.thenComparing(AidNeed::getCreatedAt))
+			.limit(PREVIEW_LIMIT)
 			.map(NeedValidationSupport::toNeedDTO)
 			.toList();
 		dto.setUrgentNeeds(urgentNeeds);
 
-		List<DispatchResponse> overduePreviews = dispatchTaskRepo.findTopOverdueTasks(
-				DispatchSupport.ACTIVE_DISPATCH_STATUSES,
-				now,
-				PageRequest.of(0, PREVIEW_LIMIT)
-			).stream()
+		List<DispatchResponse> overduePreviews = scopedDispatches.stream()
+			.filter(d -> DispatchSupport.isOverdue(d, now))
+			.sorted(Comparator.comparing(DispatchSupport::effectiveDeliveryDeadline, Comparator.nullsLast(Comparator.naturalOrder())))
+			.limit(PREVIEW_LIMIT)
 			.map(task -> DispatchSupport.toResponse(task, now))
 			.toList();
 		dto.setRecentOverdueTasks(overduePreviews);
 
-		List<DispatchResponse> pendingDeliveryPreviews = dispatchTaskRepo.findTopPendingVerificationDeliveries(
-				PageRequest.of(0, PREVIEW_LIMIT)
-			).stream()
+		List<DispatchResponse> pendingDeliveryPreviews = scopedDispatches.stream()
+			.filter(d -> (d.getStatus() == DispatchStatus.DELIVERED || d.isHasDiscrepancy())
+				&& (d.getDeliveryProof() == null || d.getDeliveryProof().getVerificationStatus() != DeliveryVerificationStatus.VERIFIED))
+			.sorted(Comparator.comparing(DispatchTask::getDeliveredAt, Comparator.nullsLast(Comparator.naturalOrder())))
+			.limit(PREVIEW_LIMIT)
 			.map(task -> DispatchSupport.toResponse(task, now))
 			.toList();
 		dto.setRecentPendingDeliveries(pendingDeliveryPreviews);
 
-		// 8. Attention panel & recent audit events
+		// 8. Attention panel & area-scoped recent audit events
 		dto.setAttentionItems(buildAttentionItems(
-			pendingPartners,
+			0L,
 			needMetrics,
 			offerMetrics,
 			overdueTasks,
@@ -224,8 +291,17 @@ public class CoordinatorDashboardServiceImpl implements CoordinatorDashboardServ
 			verifMetrics
 		));
 
-		List<DashboardActivityDTO> recentActivities = auditEventRepo.findRecentWithActor(PageRequest.of(0, ACTIVITY_LIMIT))
+		java.util.Set<Long> scopedNeedIds = new java.util.HashSet<>();
+		scopedNeeds.forEach(n -> scopedNeedIds.add(n.getId()));
+		java.util.Set<Long> scopedAllocIds = new java.util.HashSet<>();
+		scopedAllocations.forEach(a -> scopedAllocIds.add(a.getId()));
+		java.util.Set<Long> scopedDispatchIds = new java.util.HashSet<>();
+		scopedDispatches.forEach(d -> scopedDispatchIds.add(d.getId()));
+
+		List<DashboardActivityDTO> recentActivities = auditEventRepo.findRecentWithActor(PageRequest.of(0, 60))
 			.stream()
+			.filter(ev -> isScopedActivity(ev, scopedNeedIds, scopedAllocIds, scopedDispatchIds))
+			.limit(ACTIVITY_LIMIT)
 			.map(this::toActivityDTO)
 			.toList();
 		dto.setRecentActivities(recentActivities);
@@ -233,8 +309,36 @@ public class CoordinatorDashboardServiceImpl implements CoordinatorDashboardServ
 		return dto;
 	}
 
-	private NeedMetrics computeNeedMetrics(LocalDateTime now, LocalDateTime expiringSoonCutoff) {
-		Map<NeedStatus, Long> statusCounts = toEnumCountMap(aidNeedRepo.countGroupedByStatus(), NeedStatus.class);
+	private int urgencyRank(UrgencyLevel urgency) {
+		if (urgency == UrgencyLevel.CRITICAL) return 4;
+		if (urgency == UrgencyLevel.HIGH) return 3;
+		if (urgency == UrgencyLevel.MEDIUM) return 2;
+		if (urgency == UrgencyLevel.LOW) return 1;
+		return 0;
+	}
+
+	private boolean isScopedActivity(
+			AuditEvent ev,
+			java.util.Set<Long> scopedNeedIds,
+			java.util.Set<Long> scopedAllocIds,
+			java.util.Set<Long> scopedDispatchIds) {
+		if (ev.getEntityId() == null || ev.getEntityType() == null) {
+			return false;
+		}
+		return switch (ev.getEntityType()) {
+			case "AidNeed" -> scopedNeedIds.contains(ev.getEntityId());
+			case "Allocation" -> scopedAllocIds.contains(ev.getEntityId());
+			case "DispatchTask" -> scopedDispatchIds.contains(ev.getEntityId());
+			case "ResourceOffer" -> true;
+			default -> false;
+		};
+	}
+
+	private NeedMetrics computeNeedMetrics(List<AidNeed> scopedNeeds, LocalDateTime now, LocalDateTime expiringSoonCutoff) {
+		Map<NeedStatus, Long> statusCounts = new EnumMap<>(NeedStatus.class);
+		for (AidNeed n : scopedNeeds) {
+			statusCounts.merge(n.getStatus(), 1L, Long::sum);
+		}
 		long pending = statusCounts.getOrDefault(NeedStatus.PENDING, 0L);
 		long openStatus = statusCounts.getOrDefault(NeedStatus.OPEN, 0L)
 			+ statusCounts.getOrDefault(NeedStatus.PARTIALLY_ALLOCATED, 0L)
@@ -257,7 +361,6 @@ public class CoordinatorDashboardServiceImpl implements CoordinatorDashboardServ
 		);
 
 		Map<Long, BigDecimal> verifiedByNeed = toIdBigDecimalMap(allocationRepo.sumVerifiedDeliveredGroupedByNeedId());
-		List<Object[]> projections = aidNeedRepo.findDashboardFulfilmentProjections(EXCLUDED_FROM_FULFILMENT_DENOMINATOR);
 
 		long activeOpenNeedsCount = 0;
 		long urgentOpenNeedsCount = 0;
@@ -273,14 +376,17 @@ public class CoordinatorDashboardServiceImpl implements CoordinatorDashboardServ
 		}
 		Map<String, GroupAccumulator> areaAccumulators = new HashMap<>();
 
-		for (Object[] row : projections) {
-			Long needId = (Long) row[0];
-			String category = row[1] != null ? ((String) row[1]).toUpperCase(Locale.ROOT) : ResourceCategory.OTHER.name();
-			String rawArea = row[2] != null ? ((String) row[2]).trim() : "Unspecified";
-			BigDecimal requiredQty = row[3] != null ? (BigDecimal) row[3] : BigDecimal.ZERO;
-			NeedStatus status = (NeedStatus) row[4];
-			LocalDateTime validUntil = (LocalDateTime) row[5];
-			UrgencyLevel urgency = (UrgencyLevel) row[6];
+		for (AidNeed need : scopedNeeds) {
+			if (EXCLUDED_FROM_FULFILMENT_DENOMINATOR.contains(need.getStatus())) {
+				continue;
+			}
+			Long needId = need.getId();
+			String category = need.getCategory() != null ? need.getCategory().toUpperCase(Locale.ROOT) : ResourceCategory.OTHER.name();
+			String rawArea = need.getArea() != null ? need.getArea().trim() : "Unspecified";
+			BigDecimal requiredQty = need.getQuantity() != null ? need.getQuantity() : BigDecimal.ZERO;
+			NeedStatus status = need.getStatus();
+			LocalDateTime validUntil = need.getValidUntil();
+			UrgencyLevel urgency = need.getUrgency();
 
 			if (requiredQty.compareTo(BigDecimal.ZERO) <= 0) {
 				continue;
@@ -427,14 +533,14 @@ public class CoordinatorDashboardServiceImpl implements CoordinatorDashboardServ
 		return metrics;
 	}
 
-	private VerificationMetrics computeVerificationMetrics() {
-		List<Object[]> rows = dispatchTaskRepo.findDashboardDeliveryVerificationProjections();
+	private VerificationMetrics computeVerificationMetrics(List<DispatchTask> scopedDispatches) {
 		VerificationMetrics metrics = new VerificationMetrics();
-		for (Object[] row : rows) {
-			DispatchStatus status = (DispatchStatus) row[1];
-			DeliveryVerificationStatus verifStatus = (DeliveryVerificationStatus) row[2];
-			boolean hasDiscrepancy = row[3] != null && (Boolean) row[3];
-			boolean discrepancyResolved = row[4] != null && (Boolean) row[4];
+		for (DispatchTask d : scopedDispatches) {
+			DispatchStatus status = d.getStatus();
+			com.relieflink.models.DeliveryProof dp = d.getDeliveryProof();
+			DeliveryVerificationStatus verifStatus = dp != null ? dp.getVerificationStatus() : null;
+			boolean hasDiscrepancy = d.isHasDiscrepancy();
+			boolean discrepancyResolved = d.isDiscrepancyResolved();
 
 			if (hasDiscrepancy && !discrepancyResolved && status != DispatchStatus.CANCELLED) {
 				metrics.unresolvedDiscrepancies++;

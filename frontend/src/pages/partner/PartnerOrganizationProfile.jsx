@@ -120,7 +120,7 @@ export default function PartnerOrganizationProfile() {
               <h1 className="h4 mb-2">Organization Registration Required</h1>
               <p className="text-muted mb-4">
                 You have not registered a partner organization yet. Register your organization to
-                submit it for coordinator verification before publishing resource offers.
+                submit it for administrator verification before publishing resource offers.
               </p>
               <Link to="/partner/organization/register" className="btn btn-primary">
                 Register Organization

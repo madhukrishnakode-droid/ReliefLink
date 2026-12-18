@@ -1,6 +1,8 @@
 package com.relieflink.config;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +12,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import com.relieflink.models.CoordinatorAreaSupport;
 import com.relieflink.models.Role;
 import com.relieflink.models.User;
 import com.relieflink.repos.UserRepo;
@@ -29,6 +32,15 @@ public class DataInitializer implements CommandLineRunner {
 	@Autowired
 	private PasswordEncoder passwordEncoder;
 
+	@Value("${app.seed.admin.name:System Administrator}")
+	private String adminName;
+
+	@Value("${app.seed.admin.email:}")
+	private String adminEmail;
+
+	@Value("${app.seed.admin.password:}")
+	private String adminPassword;
+
 	@Value("${app.seed.coordinator.name:Field Coordinator}")
 	private String coordinatorName;
 
@@ -38,35 +50,69 @@ public class DataInitializer implements CommandLineRunner {
 	@Value("${app.seed.coordinator.password:}")
 	private String coordinatorPassword;
 
+	@Value("${app.seed.coordinator.areas:}")
+	private String coordinatorAreas;
+
 	@Override
 	public void run(String... args) {
-		if (coordinatorEmail == null || coordinatorEmail.isBlank()
-				|| coordinatorPassword == null || coordinatorPassword.isBlank()) {
-			log.info("Skipping dev coordinator provisioning: COORDINATOR_EMAIL or COORDINATOR_PASSWORD is not set.");
+		provisionUser(
+			Role.ADMIN,
+			adminName,
+			"System Administrator",
+			adminEmail,
+			adminPassword,
+			List.of(),
+			"ADMIN"
+		);
+		List<String> parsedAreas = (coordinatorAreas == null || coordinatorAreas.isBlank())
+			? List.of()
+			: CoordinatorAreaSupport.normalizeAreaList(Arrays.asList(coordinatorAreas.split(",")));
+		provisionUser(
+			Role.COORDINATOR,
+			coordinatorName,
+			"Field Coordinator",
+			coordinatorEmail,
+			coordinatorPassword,
+			parsedAreas,
+			"COORDINATOR"
+		);
+	}
+
+	private void provisionUser(
+			Role targetRole,
+			String rawName,
+			String fallbackName,
+			String rawEmail,
+			String rawPassword,
+			List<String> areas,
+			String label) {
+		if (rawEmail == null || rawEmail.isBlank() || rawPassword == null || rawPassword.isBlank()) {
+			log.info("Skipping dev {} provisioning: email or password env variable is not set.", label);
 			return;
 		}
 
-		String normalizedEmail = coordinatorEmail.trim().toLowerCase(Locale.ROOT);
+		String normalizedEmail = rawEmail.trim().toLowerCase(Locale.ROOT);
 		if (userRepo.existsByEmail(normalizedEmail)) {
-			log.info("Dev coordinator account already exists for {}; preserving existing record.", normalizedEmail);
+			log.info("Dev {} account already exists for {}; preserving existing record.", label, normalizedEmail);
 			return;
 		}
 
-		if (coordinatorPassword.length() < 8
-				|| coordinatorPassword.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_PASSWORD_BYTES) {
-			log.warn("Skipping dev coordinator provisioning: COORDINATOR_PASSWORD must be 8 to 72 bytes.");
+		if (rawPassword.length() < 8 || rawPassword.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_PASSWORD_BYTES) {
+			log.warn("Skipping dev {} provisioning: password must be 8 to 72 bytes.", label);
 			return;
 		}
 
-		User coordinator = new User();
-		coordinator.setName(coordinatorName == null || coordinatorName.isBlank()
-			? "Field Coordinator"
-			: coordinatorName.trim());
-		coordinator.setEmail(normalizedEmail);
-		coordinator.setPasswordHash(passwordEncoder.encode(coordinatorPassword));
-		coordinator.setRole(Role.COORDINATOR);
+		User user = new User();
+		user.setName(rawName == null || rawName.isBlank() ? fallbackName : rawName.trim());
+		user.setEmail(normalizedEmail);
+		user.setPasswordHash(passwordEncoder.encode(rawPassword));
+		user.setRole(targetRole);
+		user.setActive(true);
+		if (targetRole == Role.COORDINATOR && areas != null && !areas.isEmpty()) {
+			user.setAssignedAreaList(areas);
+		}
 
-		userRepo.save(coordinator);
-		log.info("Provisioned dev coordinator account for {}.", normalizedEmail);
+		userRepo.save(user);
+		log.info("Provisioned dev {} account for {}.", label, normalizedEmail);
 	}
 }

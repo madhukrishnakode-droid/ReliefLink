@@ -179,7 +179,7 @@ describe('ReliefLink Dispatch and Volunteer Management Frontend', () => {
 
     renderApp(['/coordinator/dispatch']);
 
-    expect(await screen.findByRole('heading', { name: /dispatch management/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /distribution tasks/i })).toBeInTheDocument();
     expect(await screen.findByText('Purified Water')).toBeInTheDocument();
     expect(screen.getByTestId('dispatch-status-badge')).toHaveTextContent('ACCEPTED');
     expect(screen.getByTestId('dispatch-overdue-badge')).toHaveTextContent('OVERDUE');

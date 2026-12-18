@@ -239,4 +239,6 @@ public interface DispatchTaskRepo extends JpaRepository<DispatchTask, Long>, Jpa
 		@Param("cutoff") LocalDateTime cutoff,
 		Pageable pageable
 	);
+
+	long countByAssignedById(Long assignedById);
 }

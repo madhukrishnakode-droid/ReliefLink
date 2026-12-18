@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getEligibleNeedsForMatching } from '../../../api/matchingApi';
 import { NeedStatusBadge, UrgencyBadge } from '../../../components/NeedBadges';
+import { ResourceMatchingTabs } from '../../../components/layout/WorkspaceTabs';
 import {
   MEASUREMENT_UNITS,
   RESOURCE_CATEGORIES,
@@ -72,7 +73,9 @@ export default function CoordinatorMatchingNeeds() {
   const needs = pageData?.content || [];
 
   return (
-    <div className="card shadow-sm">
+    <>
+      <ResourceMatchingTabs />
+      <div className="card shadow-sm border-0">
       <div className="card-body p-4">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
@@ -298,5 +301,6 @@ export default function CoordinatorMatchingNeeds() {
         )}
       </div>
     </div>
+    </>
   );
 }

@@ -69,11 +69,11 @@ public class PartnerProfileServiceImpl implements PartnerProfileService {
 				"Partner organization '" + saved.getName() + "' registered with status PENDING."
 			);
 			notificationService.notifyUsers(
-				recipientService.getAllCoordinators(),
+				recipientService.getAllAdmins(),
 				NotificationType.PARTNER_REGISTERED,
 				NotificationSeverity.INFO,
 				"New partner organization registered",
-				"Partner organization '" + saved.getName() + "' (" + saved.getServiceArea() + ") is awaiting verification.",
+				"Partner organization '" + saved.getName() + "' (" + saved.getServiceArea() + ") is awaiting Admin verification.",
 				PartnerValidationSupport.ENTITY_TYPE_PARTNER,
 				saved.getId(),
 				"PARTNER_REGISTERED:" + saved.getId()
@@ -176,11 +176,11 @@ public class PartnerProfileServiceImpl implements PartnerProfileService {
 			"Rejected partner organization '" + saved.getName() + "' resubmitted for verification."
 		);
 		notificationService.notifyUsers(
-			recipientService.getAllCoordinators(),
+			recipientService.getAllAdmins(),
 			NotificationType.PARTNER_RESUBMITTED,
 			NotificationSeverity.INFO,
 			"Partner organization resubmitted",
-			"Partner organization '" + saved.getName() + "' updated and resubmitted its application for verification.",
+			"Partner organization '" + saved.getName() + "' updated and resubmitted its application for Admin verification.",
 			PartnerValidationSupport.ENTITY_TYPE_PARTNER,
 			saved.getId(),
 			"PARTNER_RESUBMITTED:" + saved.getId() + ":" + System.nanoTime()

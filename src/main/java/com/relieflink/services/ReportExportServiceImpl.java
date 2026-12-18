@@ -72,8 +72,8 @@ public class ReportExportServiceImpl implements ReportExportService {
 				throw new AccessDeniedException("Only partner users can export partner contribution/resource reports.");
 			}
 		} else {
-			if (actor.getRole() != Role.COORDINATOR) {
-				throw new AccessDeniedException("Only field coordinators can export system-wide analytical reports.");
+			if (actor.getRole() != Role.ADMIN && actor.getRole() != Role.COORDINATOR) {
+				throw new AccessDeniedException("Only administrators and field coordinators can export operational reports.");
 			}
 		}
 

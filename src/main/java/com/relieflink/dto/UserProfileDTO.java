@@ -1,6 +1,7 @@
 package com.relieflink.dto;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import com.relieflink.models.Role;
 
@@ -19,5 +20,17 @@ public class UserProfileDTO {
 	private String name;
 	private String email;
 	private Role role;
+	private boolean active = true;
+	private List<String> assignedAreas;
 	private LocalDateTime createdAt;
+
+	public UserProfileDTO(Long id, String name, String email, Role role, LocalDateTime createdAt) {
+		this.id = id;
+		this.name = name;
+		this.email = email;
+		this.role = role;
+		this.active = true;
+		this.assignedAreas = List.of();
+		this.createdAt = createdAt;
+	}
 }

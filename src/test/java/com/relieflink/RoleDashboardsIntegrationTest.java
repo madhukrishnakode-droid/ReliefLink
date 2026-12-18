@@ -98,6 +98,7 @@ class RoleDashboardsIntegrationTest {
 	private User volunteer1;
 	private User volunteer2;
 
+	private String adminToken;
 	private String coordToken;
 	private String partner1Token;
 	private String partner2Token;
@@ -116,12 +117,14 @@ class RoleDashboardsIntegrationTest {
 		partnerRepo.deleteAllInBatch();
 		userRepo.deleteAllInBatch();
 
+		createUser("Platform Admin", "admin.m9@relieflink.org", "Pass@1234", Role.ADMIN);
 		coordinator = createUser("Field Coordinator", "coord.m9@relieflink.org", "Pass@1234", Role.COORDINATOR);
 		partnerUser1 = createUser("Partner One", "partner1.m9@relieflink.org", "Pass@1234", Role.PARTNER);
 		partnerUser2 = createUser("Partner Two", "partner2.m9@relieflink.org", "Pass@1234", Role.PARTNER);
 		volunteer1 = createUser("Volunteer One", "vol1.m9@relieflink.org", "Pass@1234", Role.VOLUNTEER);
 		volunteer2 = createUser("Volunteer Two", "vol2.m9@relieflink.org", "Pass@1234", Role.VOLUNTEER);
 
+		adminToken = login("admin.m9@relieflink.org", "Pass@1234");
 		coordToken = login("coord.m9@relieflink.org", "Pass@1234");
 		partner1Token = login("partner1.m9@relieflink.org", "Pass@1234");
 		partner2Token = login("partner2.m9@relieflink.org", "Pass@1234");
@@ -247,14 +250,19 @@ class RoleDashboardsIntegrationTest {
 			.andReturn();
 		long orgId = objectMapper.readTree(orgRes.getResponse().getContentAsString()).get("id").asLong();
 
+		mockMvc.perform(get("/api/admin/dashboard").header("Authorization", "Bearer " + adminToken))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.pendingOrganizations").value(1))
+			.andExpect(jsonPath("$.verifiedOrganizations").value(0));
+
 		mockMvc.perform(get("/api/coordinator/dashboard").header("Authorization", "Bearer " + coordToken))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.pendingPartners").value(1))
+			.andExpect(jsonPath("$.pendingPartners").value(0))
 			.andExpect(jsonPath("$.verifiedPartners").value(0));
 
-		// 3-4. Approve org -> Partner dashboard shows VERIFIED
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/approve")
-				.header("Authorization", "Bearer " + coordToken)
+		// 3-4. Admin approves org -> Partner dashboard shows VERIFIED
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/approve")
+				.header("Authorization", "Bearer " + adminToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"remarks\":\"Verified\"}"))
 			.andExpect(status().isOk());
@@ -544,6 +552,9 @@ class RoleDashboardsIntegrationTest {
 		user.setEmail(email);
 		user.setPasswordHash(passwordEncoder.encode(rawPassword));
 		user.setRole(role);
+		if (role == Role.COORDINATOR) {
+			user.setAssignedAreaList(java.util.List.of("East Ward", "Central Hub", "North Ward", "West Ward"));
+		}
 		return userRepo.saveAndFlush(user);
 	}
 

@@ -4,6 +4,7 @@ import { exportReportCSV } from '../../api/reportApi';
 export default function ExportCSVButton({
   reportType,
   filters,
+  exportConfig,
   disabled = false,
   label = 'Export CSV'
 }) {
@@ -19,7 +20,9 @@ export default function ExportCSVButton({
     setExportError('');
     setDownloadedFile('');
     try {
-      const filename = await exportReportCSV(reportType, filters);
+      const filename = exportConfig
+        ? await exportReportCSV(reportType, filters, exportConfig)
+        : await exportReportCSV(reportType, filters);
       setDownloadedFile(filename);
     } catch (error) {
       let message = 'Unable to export CSV report.';

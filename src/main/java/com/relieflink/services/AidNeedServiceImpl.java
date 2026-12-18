@@ -29,6 +29,7 @@ import com.relieflink.exceptions.BadRequestException;
 import com.relieflink.exceptions.ConflictException;
 import com.relieflink.exceptions.ResourceNotFoundException;
 import com.relieflink.models.AidNeed;
+import com.relieflink.models.CoordinatorAreaSupport;
 import com.relieflink.models.MeasurementUnit;
 import com.relieflink.models.NeedStatus;
 import com.relieflink.models.NotificationSeverity;
@@ -71,6 +72,11 @@ public class AidNeedServiceImpl implements AidNeedService {
 	public NeedDetailsDTO createNeed(String coordinatorEmail, NeedRequest request) {
 		User coordinator = loadCoordinator(coordinatorEmail);
 		NeedValidationSupport.validateCreateOrFullUpdate(request);
+		CoordinatorAreaSupport.requireAreaAccess(
+			coordinator,
+			request.getArea().trim(),
+			"record community needs in this area"
+		);
 
 		String category = NeedValidationSupport.validateCategory(request.getCategory());
 		MeasurementUnit unit = NeedValidationSupport.validateUnit(request.getUnit());
@@ -99,7 +105,7 @@ public class AidNeedServiceImpl implements AidNeedService {
 				+ ", urgency " + saved.getUrgency().name() + ") in area '" + saved.getArea() + "' with status PENDING."
 		);
 		notificationService.notifyUsers(
-			recipientService.getAllCoordinators(),
+			recipientService.getCoordinatorsForArea(saved.getArea()),
 			NotificationType.NEED_CREATED,
 			NotificationSeverity.INFO,
 			"New community need recorded",
@@ -117,6 +123,7 @@ public class AidNeedServiceImpl implements AidNeedService {
 	@Override
 	@Transactional(readOnly = true)
 	public PagedResponse<NeedDTO> getNeeds(
+			String coordinatorEmail,
 			String search,
 			String category,
 			UrgencyLevel urgency,
@@ -128,6 +135,7 @@ public class AidNeedServiceImpl implements AidNeedService {
 			int page,
 			int size,
 			String sort) {
+		User coordinator = loadCoordinator(coordinatorEmail);
 		if (page < 0) {
 			throw new BadRequestException("Page index must be 0 or greater.");
 		}
@@ -136,6 +144,11 @@ public class AidNeedServiceImpl implements AidNeedService {
 		}
 		if (from != null && to != null && from.isAfter(to)) {
 			throw new BadRequestException("Start date 'from' cannot be after 'to'.");
+		}
+
+		List<String> assignedAreaKeys = CoordinatorAreaSupport.normalizedAreaKeys(coordinator);
+		if (assignedAreaKeys.isEmpty()) {
+			return new PagedResponse<>(List.of(), page, size, 0L, 0, true, true);
 		}
 
 		SortSpec sortSpec = parseSort(sort);
@@ -148,6 +161,7 @@ public class AidNeedServiceImpl implements AidNeedService {
 			: null;
 
 		Specification<AidNeed> spec = buildFilterSpecification(
+			assignedAreaKeys,
 			search,
 			normalizedCategory,
 			urgency,
@@ -178,9 +192,11 @@ public class AidNeedServiceImpl implements AidNeedService {
 
 	@Override
 	@Transactional(readOnly = true)
-	public NeedDetailsDTO getNeedById(Long id) {
+	public NeedDetailsDTO getNeedById(String coordinatorEmail, Long id) {
+		User coordinator = loadCoordinator(coordinatorEmail);
 		AidNeed need = aidNeedRepo.findDetailsById(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Community need not found with id: " + id));
+		CoordinatorAreaSupport.requireAreaAccess(coordinator, need.getArea(), "view community need details");
 		QuantitySummaryDTO summary = quantityAccountingService.getNeedQuantitySummary(need);
 		List<AuditEventDTO> history = auditService.getEntityHistory(NeedValidationSupport.ENTITY_TYPE_NEED, need.getId());
 		return NeedValidationSupport.toNeedDetailsDTO(
@@ -197,6 +213,7 @@ public class AidNeedServiceImpl implements AidNeedService {
 		User coordinator = loadCoordinator(coordinatorEmail);
 		AidNeed need = aidNeedRepo.findByIdForUpdate(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Community need not found with id: " + id));
+		CoordinatorAreaSupport.requireAreaAccess(coordinator, need.getArea(), "update community needs");
 
 		NeedStatus currentStatus = need.getStatus();
 		if (currentStatus == NeedStatus.FULFILLED
@@ -207,11 +224,12 @@ public class AidNeedServiceImpl implements AidNeedService {
 		}
 
 		NeedValidationSupport.validateCreateOrFullUpdate(request);
+		String reqArea = request.getArea().trim();
+		CoordinatorAreaSupport.requireAreaAccess(coordinator, reqArea, "assign community needs to that area");
 		String reqCategory = NeedValidationSupport.validateCategory(request.getCategory());
 		MeasurementUnit reqUnit = NeedValidationSupport.validateUnit(request.getUnit());
 		BigDecimal reqQuantity = NeedValidationSupport.validateQuantity(request.getQuantity(), reqUnit);
 		String reqHouseholdBand = NeedValidationSupport.validateHouseholdSizeBand(request.getHouseholdSizeBand());
-		String reqArea = request.getArea().trim();
 		String reqDescription = request.getDescription() != null ? request.getDescription().trim() : null;
 
 		if (currentStatus == NeedStatus.PENDING) {
@@ -316,6 +334,7 @@ public class AidNeedServiceImpl implements AidNeedService {
 	}
 
 	private Specification<AidNeed> buildFilterSpecification(
+			List<String> assignedAreaKeys,
 			String search,
 			String category,
 			UrgencyLevel urgency,
@@ -328,6 +347,7 @@ public class AidNeedServiceImpl implements AidNeedService {
 			SortSpec sortSpec) {
 		return (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
+			predicates.add(cb.lower(cb.trim(root.get("area"))).in(assignedAreaKeys));
 
 			if (search != null && !search.isBlank()) {
 				String trimmed = search.trim();

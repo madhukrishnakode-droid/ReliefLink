@@ -33,7 +33,7 @@ import com.relieflink.services.ReportExportService;
 import com.relieflink.services.ReportService;
 
 @RestController
-@RequestMapping("/api/reports")
+@RequestMapping({ "/api/reports", "/api/coordinator/reports" })
 @PreAuthorize("hasRole('COORDINATOR')")
 public class ReportController {
 

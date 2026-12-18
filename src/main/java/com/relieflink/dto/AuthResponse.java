@@ -1,5 +1,7 @@
 package com.relieflink.dto;
 
+import java.util.List;
+
 import com.relieflink.models.Role;
 
 import lombok.AllArgsConstructor;
@@ -20,4 +22,25 @@ public class AuthResponse {
 	private String name;
 	private String email;
 	private Role role;
+	private boolean active = true;
+	private List<String> assignedAreas;
+
+	public AuthResponse(
+			String token,
+			String tokenType,
+			long expiresIn,
+			Long userId,
+			String name,
+			String email,
+			Role role) {
+		this.token = token;
+		this.tokenType = tokenType;
+		this.expiresIn = expiresIn;
+		this.userId = userId;
+		this.name = name;
+		this.email = email;
+		this.role = role;
+		this.active = true;
+		this.assignedAreas = List.of();
+	}
 }

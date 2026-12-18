@@ -141,11 +141,11 @@ public class ReportServiceImpl implements ReportService {
 	@Override
 	@Transactional(readOnly = true)
 	public ReportOverviewDTO getOverview(String coordinatorEmail, ReportFilterDTO rawFilter) {
-		loadCoordinator(coordinatorEmail);
 		ReportFilterDTO filter = ReportValidationSupport.normalizeAndPopulateBounds(
 			rawFilter,
 			"Cohorts filtered by record creation date; deliveries by actual delivery/verification timestamps"
 		);
+		authorizeReportActor(coordinatorEmail, filter);
 		validateReferencedActors(filter);
 		LocalDateTime now = LocalDateTime.now();
 
@@ -265,12 +265,12 @@ public class ReportServiceImpl implements ReportService {
 			int page,
 			int size,
 			String sort) {
-		loadCoordinator(coordinatorEmail);
 		ReportValidationSupport.validatePagination(page, size);
 		ReportFilterDTO filter = ReportValidationSupport.normalizeAndPopulateBounds(
 			rawFilter,
 			"Community need creation date (createdAt)"
 		);
+		authorizeReportActor(coordinatorEmail, filter);
 		NeedStatus statusFilter = ReportValidationSupport.parseNeedStatus(filter.getStatus());
 		UrgencyLevel urgencyFilter = filter.getUrgency() != null ? UrgencyLevel.valueOf(filter.getUrgency()) : null;
 		ReportValidationSupport.SortSpec sortSpec = ReportValidationSupport.parseSort(
@@ -365,11 +365,11 @@ public class ReportServiceImpl implements ReportService {
 	public PagedReportResponseDTO<CategoryReportDTO> getCategoryReport(
 			String coordinatorEmail,
 			ReportFilterDTO rawFilter) {
-		loadCoordinator(coordinatorEmail);
 		ReportFilterDTO filter = ReportValidationSupport.normalizeAndPopulateBounds(
 			rawFilter,
 			"Community needs by creation date (createdAt); deliveries counted for verified dispatches of matching needs"
 		);
+		authorizeReportActor(coordinatorEmail, filter);
 		LocalDateTime now = LocalDateTime.now();
 
 		List<AidNeed> needs = aidNeedRepo.findAllOrderByCreatedAtDesc().stream()
@@ -472,11 +472,11 @@ public class ReportServiceImpl implements ReportService {
 			String coordinatorEmail,
 			ReportFilterDTO rawFilter,
 			String sort) {
-		loadCoordinator(coordinatorEmail);
 		ReportFilterDTO filter = ReportValidationSupport.normalizeAndPopulateBounds(
 			rawFilter,
 			"Community needs by creation date (createdAt), grouped by approximate service area"
 		);
+		authorizeReportActor(coordinatorEmail, filter);
 		ReportValidationSupport.SortSpec sortSpec = ReportValidationSupport.parseSort(
 			sort, "unmetNeeds", Sort.Direction.DESC, AREA_SORTS
 		);
@@ -575,12 +575,12 @@ public class ReportServiceImpl implements ReportService {
 			int page,
 			int size,
 			String sort) {
-		loadCoordinator(coordinatorEmail);
 		ReportValidationSupport.validatePagination(page, size);
 		ReportFilterDTO filter = ReportValidationSupport.normalizeAndPopulateBounds(
 			rawFilter,
 			"Resource offer creation date (createdAt)"
 		);
+		authorizeReportActor(coordinatorEmail, filter);
 		validateReferencedActors(filter);
 		ReportValidationSupport.SortSpec sortSpec = ReportValidationSupport.parseSort(
 			sort, "createdAt", Sort.Direction.DESC, RESOURCE_SORTS
@@ -596,12 +596,12 @@ public class ReportServiceImpl implements ReportService {
 			int page,
 			int size,
 			String sort) {
-		loadCoordinator(coordinatorEmail);
 		ReportValidationSupport.validatePagination(page, size);
 		ReportFilterDTO filter = ReportValidationSupport.normalizeAndPopulateBounds(
 			rawFilter,
 			"Allocation creation date (createdAt)"
 		);
+		authorizeReportActor(coordinatorEmail, filter);
 		validateReferencedActors(filter);
 		AllocationStatus statusFilter = ReportValidationSupport.parseAllocationStatus(filter.getStatus());
 		ReportValidationSupport.SortSpec sortSpec = ReportValidationSupport.parseSort(
@@ -716,12 +716,12 @@ public class ReportServiceImpl implements ReportService {
 			int page,
 			int size,
 			String sort) {
-		loadCoordinator(coordinatorEmail);
 		ReportValidationSupport.validatePagination(page, size);
 		ReportFilterDTO filter = ReportValidationSupport.normalizeAndPopulateBounds(
 			rawFilter,
 			"Physical delivery timestamp (deliveredAt), falling back to planned delivery deadline for pending tasks"
 		);
+		authorizeReportActor(coordinatorEmail, filter);
 		validateReferencedActors(filter);
 		DispatchStatus statusFilter = ReportValidationSupport.parseDispatchStatus(filter.getStatus());
 		DeliveryVerificationStatus verifFilter = filter.getVerificationStatus() != null
@@ -939,9 +939,9 @@ public class ReportServiceImpl implements ReportService {
 			int page,
 			int size,
 			String sort) {
-		loadCoordinator(coordinatorEmail);
 		ReportValidationSupport.validatePagination(page, size);
 		ReportFilterDTO prelim = ReportValidationSupport.normalizeAndPopulateBounds(rawFilter, "");
+		authorizeReportActor(coordinatorEmail, prelim);
 		String mode = prelim.getMode() != null ? prelim.getMode() : "COHORT";
 		if (!"COHORT".equals(mode) && !"VERIFICATION_ACTIVITY".equals(mode)) {
 			throw new BadRequestException("Invalid fulfilment report mode '" + mode + "'. Allowed: COHORT, VERIFICATION_ACTIVITY.");
@@ -1091,12 +1091,12 @@ public class ReportServiceImpl implements ReportService {
 			int page,
 			int size,
 			String sort) {
-		loadCoordinator(coordinatorEmail);
 		ReportValidationSupport.validatePagination(page, size);
 		ReportFilterDTO filter = ReportValidationSupport.normalizeAndPopulateBounds(
 			rawFilter,
 			"Verified deliveries filtered by DeliveryProof.confirmedAt within selected range"
 		);
+		authorizeReportActor(coordinatorEmail, filter);
 		validateReferencedActors(filter);
 		VerificationStatus orgStatusFilter = ReportValidationSupport.parsePartnerVerificationStatus(filter.getStatus());
 		ReportValidationSupport.SortSpec sortSpec = ReportValidationSupport.parseSort(
@@ -1104,11 +1104,16 @@ public class ReportServiceImpl implements ReportService {
 		);
 		LocalDateTime now = LocalDateTime.now();
 
-		List<PartnerOrganization> partners = partnerRepo.findAllOrderByNameAsc().stream()
-			.filter(p -> filter.getPartnerId() == null || p.getId().equals(filter.getPartnerId()))
-			.filter(p -> orgStatusFilter == null || p.getVerificationStatus() == orgStatusFilter)
-			.filter(p -> matchesArea(p.getServiceArea(), filter.getArea()))
-			.toList();
+		boolean coordinatorScoped = filter.getScopedAreaKeys() != null;
+		List<PartnerOrganization> partners = (coordinatorScoped && filter.getScopedAreaKeys().isEmpty())
+			? List.of()
+			: partnerRepo.findAllOrderByNameAsc().stream()
+				.filter(p -> !coordinatorScoped || p.getVerificationStatus() == VerificationStatus.VERIFIED)
+				.filter(p -> filter.getPartnerId() == null || p.getId().equals(filter.getPartnerId()))
+				.filter(p -> orgStatusFilter == null || p.getVerificationStatus() == orgStatusFilter)
+				.filter(p -> matchesArea(p.getServiceArea(), filter.getArea()))
+				.filter(p -> !coordinatorScoped || matchesAssignedScope(p.getServiceArea(), filter))
+				.toList();
 
 		List<ResourceOffer> allOffers = resourceOfferRepo.findAllWithPartnerForReports();
 		List<Allocation> allAllocs = allocationRepo.findAllWithDetailsForReports();
@@ -1201,21 +1206,24 @@ public class ReportServiceImpl implements ReportService {
 			int page,
 			int size,
 			String sort) {
-		loadCoordinator(coordinatorEmail);
 		ReportValidationSupport.validatePagination(page, size);
 		ReportFilterDTO filter = ReportValidationSupport.normalizeAndPopulateBounds(
 			rawFilter,
 			"Dispatch assignment/delivery/verification activity within selected date window"
 		);
+		authorizeReportActor(coordinatorEmail, filter);
 		validateReferencedActors(filter);
 		ReportValidationSupport.SortSpec sortSpec = ReportValidationSupport.parseSort(
 			sort, "verifiedDeliveryCount", Sort.Direction.DESC, VOLUNTEER_SORTS
 		);
 		LocalDateTime now = LocalDateTime.now();
 
-		List<User> volunteers = userRepo.findByRoleOrderByNameAsc(Role.VOLUNTEER).stream()
-			.filter(v -> filter.getVolunteerId() == null || v.getId().equals(filter.getVolunteerId()))
-			.toList();
+		boolean emptyCoordScope = filter.getScopedAreaKeys() != null && filter.getScopedAreaKeys().isEmpty();
+		List<User> volunteers = emptyCoordScope
+			? List.of()
+			: userRepo.findByRoleOrderByNameAsc(Role.VOLUNTEER).stream()
+				.filter(v -> filter.getVolunteerId() == null || v.getId().equals(filter.getVolunteerId()))
+				.toList();
 
 		List<DispatchTask> tasks = dispatchTaskRepo.findAllWithDetailsForReports().stream()
 			.filter(d -> d.getVolunteer() != null)
@@ -1352,11 +1360,11 @@ public class ReportServiceImpl implements ReportService {
 			ReportFilterDTO rawFilter,
 			String rawGrouping,
 			String rawMetric) {
-		loadCoordinator(coordinatorEmail);
 		ReportFilterDTO filter = ReportValidationSupport.normalizeAndPopulateBounds(
 			rawFilter,
 			"Actual event timestamps grouped chronologically"
 		);
+		authorizeReportActor(coordinatorEmail, filter);
 		String grouping = rawGrouping != null && !rawGrouping.isBlank()
 			? rawGrouping.trim().toUpperCase(Locale.ROOT)
 			: "DAILY";
@@ -1473,11 +1481,11 @@ public class ReportServiceImpl implements ReportService {
 	@Override
 	@Transactional(readOnly = true)
 	public ImpactReportDTO getImpactReport(String coordinatorEmail, ReportFilterDTO rawFilter) {
-		loadCoordinator(coordinatorEmail);
 		ReportFilterDTO filter = ReportValidationSupport.normalizeAndPopulateBounds(
 			rawFilter,
 			"Needs & offers by creation date; verified humanitarian outcomes by verified delivery confirmation"
 		);
+		authorizeReportActor(coordinatorEmail, filter);
 		LocalDateTime now = LocalDateTime.now();
 
 		List<AidNeed> eligibleNeeds = aidNeedRepo.findAllOrderByCreatedAtDesc().stream()
@@ -1565,7 +1573,9 @@ public class ReportServiceImpl implements ReportService {
 		));
 
 		// SDG 17: Partnerships
-		long verifiedPartnersCount = partnerRepo.findByVerificationStatus(VerificationStatus.VERIFIED).size();
+		long verifiedPartnersCount = (filter.getScopedAreaKeys() != null && filter.getScopedAreaKeys().isEmpty())
+			? 0L
+			: partnerRepo.findByVerificationStatus(VerificationStatus.VERIFIED).size();
 		Set<Long> contributingPartnerIds = new HashSet<>();
 		Set<Long> activeVolunteerIds = new HashSet<>();
 		for (DispatchTask d : verifiedDispatches) {
@@ -2079,7 +2089,22 @@ public class ReportServiceImpl implements ReportService {
 		if (filter.getUnit() != null && !filter.getUnit().equalsIgnoreCase(unit)) {
 			return false;
 		}
+		if (!matchesAssignedScope(area, filter)) {
+			return false;
+		}
 		return matchesArea(area, filter.getArea());
+	}
+
+	private boolean matchesAssignedScope(String actualArea, ReportFilterDTO filter) {
+		List<String> scopeKeys = filter != null ? filter.getScopedAreaKeys() : null;
+		if (scopeKeys == null) {
+			return true;
+		}
+		if (scopeKeys.isEmpty() || actualArea == null) {
+			return false;
+		}
+		String actualKey = com.relieflink.models.CoordinatorAreaSupport.normalizeKey(actualArea);
+		return scopeKeys.contains(actualKey);
 	}
 
 	private boolean matchesArea(String actualArea, String filterArea) {
@@ -2229,13 +2254,28 @@ public class ReportServiceImpl implements ReportService {
 		return map;
 	}
 
-	private User loadCoordinator(String email) {
+	private User authorizeReportActor(String email, ReportFilterDTO filter) {
 		User user = userRepo.findByEmail(DispatchSupport.normalizeEmail(email))
-			.orElseThrow(() -> new ResourceNotFoundException("Authenticated coordinator user not found."));
-		if (user.getRole() != Role.COORDINATOR) {
-			throw new AccessDeniedException("Only field coordinators can access system-wide analytical reports.");
+			.orElseThrow(() -> new ResourceNotFoundException("Authenticated user not found."));
+		if (user.getRole() == Role.ADMIN) {
+			filter.setScopedAreaKeys(null);
+			return user;
 		}
-		return user;
+		if (user.getRole() == Role.COORDINATOR) {
+			List<String> keys = com.relieflink.models.CoordinatorAreaSupport.normalizedAreaKeys(user);
+			if (filter.getArea() != null && !filter.getArea().isBlank()) {
+				String reqKey = com.relieflink.models.CoordinatorAreaSupport.normalizeKey(filter.getArea());
+				boolean matchesAssigned = keys.stream().anyMatch(k -> k.equals(reqKey) || k.contains(reqKey));
+				if (!matchesAssigned) {
+					throw new AccessDeniedException(
+						"Area filter '" + filter.getArea() + "' is outside your assigned service areas."
+					);
+				}
+			}
+			filter.setScopedAreaKeys(keys);
+			return user;
+		}
+		throw new AccessDeniedException("Only administrators and field coordinators can access analytical reports.");
 	}
 
 	private User loadPartnerUser(String email) {

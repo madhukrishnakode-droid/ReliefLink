@@ -21,6 +21,7 @@ import com.relieflink.exceptions.TooManyRequestsException;
 import com.relieflink.models.AidNeed;
 import com.relieflink.models.Allocation;
 import com.relieflink.models.AllocationStatus;
+import com.relieflink.models.CoordinatorAreaSupport;
 import com.relieflink.models.DeliveryProof;
 import com.relieflink.models.DeliveryVerificationStatus;
 import com.relieflink.models.DispatchStatus;
@@ -91,8 +92,13 @@ public class AcknowledgementServiceImpl implements AcknowledgementService {
 		DispatchTask taskRef = dispatchTaskRepo.findDetailsById(dispatchId)
 			.orElseThrow(() -> new ResourceNotFoundException("Dispatch task not found with id: " + dispatchId));
 
-		aidNeedRepo.findByIdForUpdate(taskRef.getAllocation().getNeed().getId())
+		AidNeed need = aidNeedRepo.findByIdForUpdate(taskRef.getAllocation().getNeed().getId())
 			.orElseThrow(() -> new ResourceNotFoundException("Community need not found."));
+		CoordinatorAreaSupport.requireAreaAccess(
+			coordinator,
+			need.getArea(),
+			"generate delivery acknowledgement codes"
+		);
 		resourceOfferRepo.findByIdForUpdate(taskRef.getAllocation().getOffer().getId())
 			.orElseThrow(() -> new ResourceNotFoundException("Resource offer not found."));
 		Allocation allocation = allocationRepo.findByIdForUpdate(taskRef.getAllocation().getId())

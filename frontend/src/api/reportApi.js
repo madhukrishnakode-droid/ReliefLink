@@ -17,8 +17,12 @@ function parseFilename(contentDisposition, fallbackType) {
   return `relieflink-${fallbackType || 'report'}-${today}.csv`;
 }
 
+function reportBase(config = {}) {
+  return config?.reportScope === 'ADMIN' ? '/api/admin/reports' : '/api/reports';
+}
+
 export async function getReportOverview(params = {}, config = {}) {
-  const response = await axiosInstance.get('/api/reports/overview', {
+  const response = await axiosInstance.get(`${reportBase(config)}/overview`, {
     ...config,
     params: cleanParams(params)
   });
@@ -26,7 +30,7 @@ export async function getReportOverview(params = {}, config = {}) {
 }
 
 export async function getNeedsReport(params = {}, config = {}) {
-  const response = await axiosInstance.get('/api/reports/needs', {
+  const response = await axiosInstance.get(`${reportBase(config)}/needs`, {
     ...config,
     params: cleanParams(params)
   });
@@ -34,7 +38,7 @@ export async function getNeedsReport(params = {}, config = {}) {
 }
 
 export async function getCategoryReport(params = {}, config = {}) {
-  const response = await axiosInstance.get('/api/reports/categories', {
+  const response = await axiosInstance.get(`${reportBase(config)}/categories`, {
     ...config,
     params: cleanParams(params)
   });
@@ -42,7 +46,7 @@ export async function getCategoryReport(params = {}, config = {}) {
 }
 
 export async function getAreaReport(params = {}, config = {}) {
-  const response = await axiosInstance.get('/api/reports/areas', {
+  const response = await axiosInstance.get(`${reportBase(config)}/areas`, {
     ...config,
     params: cleanParams(params)
   });
@@ -50,7 +54,7 @@ export async function getAreaReport(params = {}, config = {}) {
 }
 
 export async function getResourceUtilizationReport(params = {}, config = {}) {
-  const response = await axiosInstance.get('/api/reports/resources', {
+  const response = await axiosInstance.get(`${reportBase(config)}/resources`, {
     ...config,
     params: cleanParams(params)
   });
@@ -58,7 +62,7 @@ export async function getResourceUtilizationReport(params = {}, config = {}) {
 }
 
 export async function getAllocationReport(params = {}, config = {}) {
-  const response = await axiosInstance.get('/api/reports/allocations', {
+  const response = await axiosInstance.get(`${reportBase(config)}/allocations`, {
     ...config,
     params: cleanParams(params)
   });
@@ -66,7 +70,7 @@ export async function getAllocationReport(params = {}, config = {}) {
 }
 
 export async function getDeliveryPerformanceReport(params = {}, config = {}) {
-  const response = await axiosInstance.get('/api/reports/deliveries', {
+  const response = await axiosInstance.get(`${reportBase(config)}/deliveries`, {
     ...config,
     params: cleanParams(params)
   });
@@ -74,7 +78,7 @@ export async function getDeliveryPerformanceReport(params = {}, config = {}) {
 }
 
 export async function getFulfilmentReport(params = {}, config = {}) {
-  const response = await axiosInstance.get('/api/reports/fulfilment', {
+  const response = await axiosInstance.get(`${reportBase(config)}/fulfilment`, {
     ...config,
     params: cleanParams(params)
   });
@@ -82,7 +86,7 @@ export async function getFulfilmentReport(params = {}, config = {}) {
 }
 
 export async function getPartnerContributionReport(params = {}, config = {}) {
-  const response = await axiosInstance.get('/api/reports/partners', {
+  const response = await axiosInstance.get(`${reportBase(config)}/partners`, {
     ...config,
     params: cleanParams(params)
   });
@@ -90,7 +94,7 @@ export async function getPartnerContributionReport(params = {}, config = {}) {
 }
 
 export async function getVolunteerActivityReport(params = {}, config = {}) {
-  const response = await axiosInstance.get('/api/reports/volunteers', {
+  const response = await axiosInstance.get(`${reportBase(config)}/volunteers`, {
     ...config,
     params: cleanParams(params)
   });
@@ -98,7 +102,7 @@ export async function getVolunteerActivityReport(params = {}, config = {}) {
 }
 
 export async function getTrendReport(params = {}, config = {}) {
-  const response = await axiosInstance.get('/api/reports/trends', {
+  const response = await axiosInstance.get(`${reportBase(config)}/trends`, {
     ...config,
     params: cleanParams(params)
   });
@@ -106,7 +110,7 @@ export async function getTrendReport(params = {}, config = {}) {
 }
 
 export async function getImpactReport(params = {}, config = {}) {
-  const response = await axiosInstance.get('/api/reports/impact', {
+  const response = await axiosInstance.get(`${reportBase(config)}/impact`, {
     ...config,
     params: cleanParams(params)
   });
@@ -129,13 +133,13 @@ export async function getOwnPartnerResourceReport(params = {}, config = {}) {
   return response.data;
 }
 
-export async function exportReportCSV(reportType, params = {}) {
+export async function exportReportCSV(reportType, params = {}, config = {}) {
   const endpoint =
     reportType === 'partner-contributions'
       ? '/api/partner/reports/contributions/export'
       : reportType === 'partner-resources'
         ? '/api/partner/reports/resources/export'
-        : `/api/reports/${reportType}/export`;
+        : `${reportBase(config)}/${reportType}/export`;
 
   const response = await axiosInstance.get(endpoint, {
     params: cleanParams(params),

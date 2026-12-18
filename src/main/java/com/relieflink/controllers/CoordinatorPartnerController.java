@@ -2,24 +2,18 @@ package com.relieflink.controllers;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.relieflink.dto.PagedResponse;
 import com.relieflink.dto.PartnerDetailsDTO;
-import com.relieflink.dto.PartnerRejectionRequest;
-import com.relieflink.dto.PartnerVerificationRequest;
 import com.relieflink.models.VerificationStatus;
 import com.relieflink.services.PartnerVerificationService;
-
-import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/coordinator/partners")
@@ -30,7 +24,7 @@ public class CoordinatorPartnerController {
 	private PartnerVerificationService partnerVerificationService;
 
 	@GetMapping
-	public ResponseEntity<PagedResponse<PartnerDetailsDTO>> getOrganizations(
+	public ResponseEntity<PagedResponse<PartnerDetailsDTO>> getVerifiedOrganizations(
 			@RequestParam(required = false) String search,
 			@RequestParam(required = false) String type,
 			@RequestParam(required = false) String area,
@@ -38,33 +32,18 @@ public class CoordinatorPartnerController {
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "10") int size,
 			@RequestParam(defaultValue = "createdAt,desc") String sort) {
+		if (status != null && status != VerificationStatus.VERIFIED) {
+			throw new AccessDeniedException(
+				"Field Coordinators can only view VERIFIED partner organizations."
+			);
+		}
 		return ResponseEntity.ok(
-			partnerVerificationService.getOrganizations(search, type, area, status, page, size, sort)
+			partnerVerificationService.getVerifiedOrganizations(search, type, area, page, size, sort)
 		);
 	}
 
 	@GetMapping("/{id}")
-	public ResponseEntity<PartnerDetailsDTO> getOrganizationById(@PathVariable Long id) {
-		return ResponseEntity.ok(partnerVerificationService.getOrganizationById(id));
-	}
-
-	@PatchMapping("/{id}/approve")
-	public ResponseEntity<PartnerDetailsDTO> approveOrganization(
-			@PathVariable Long id,
-			Authentication authentication,
-			@Valid @RequestBody(required = false) PartnerVerificationRequest request) {
-		return ResponseEntity.ok(
-			partnerVerificationService.approveOrganization(id, authentication.getName(), request)
-		);
-	}
-
-	@PatchMapping("/{id}/reject")
-	public ResponseEntity<PartnerDetailsDTO> rejectOrganization(
-			@PathVariable Long id,
-			Authentication authentication,
-			@Valid @RequestBody PartnerRejectionRequest request) {
-		return ResponseEntity.ok(
-			partnerVerificationService.rejectOrganization(id, authentication.getName(), request)
-		);
+	public ResponseEntity<PartnerDetailsDTO> getVerifiedOrganizationById(@PathVariable Long id) {
+		return ResponseEntity.ok(partnerVerificationService.getVerifiedOrganizationById(id));
 	}
 }

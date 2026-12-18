@@ -20,6 +20,7 @@ import com.relieflink.exceptions.BadRequestException;
 import com.relieflink.exceptions.ConflictException;
 import com.relieflink.exceptions.ResourceNotFoundException;
 import com.relieflink.models.AidNeed;
+import com.relieflink.models.CoordinatorAreaSupport;
 import com.relieflink.models.MeasurementUnit;
 import com.relieflink.models.NeedStatus;
 import com.relieflink.models.NotificationSeverity;
@@ -56,6 +57,7 @@ public class NeedVerificationServiceImpl implements NeedVerificationService {
 		User coordinator = loadCoordinator(coordinatorEmail);
 		AidNeed need = aidNeedRepo.findByIdForUpdate(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Community need not found with id: " + id));
+		CoordinatorAreaSupport.requireAreaAccess(coordinator, need.getArea(), "verify community needs");
 
 		if (need.getStatus() != NeedStatus.PENDING) {
 			throw new ConflictException(
@@ -91,7 +93,7 @@ public class NeedVerificationServiceImpl implements NeedVerificationService {
 			desc
 		);
 		notificationService.notifyUsers(
-			recipientService.getAllCoordinators(),
+			recipientService.getCoordinatorsForArea(saved.getArea()),
 			NotificationType.NEED_VERIFIED,
 			NotificationSeverity.SUCCESS,
 			"Community need verified",
@@ -110,6 +112,7 @@ public class NeedVerificationServiceImpl implements NeedVerificationService {
 		User coordinator = loadCoordinator(coordinatorEmail);
 		AidNeed need = aidNeedRepo.findByIdForUpdate(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Community need not found with id: " + id));
+		CoordinatorAreaSupport.requireAreaAccess(coordinator, need.getArea(), "reject community needs");
 
 		if (need.getStatus() != NeedStatus.PENDING) {
 			throw new ConflictException(
@@ -136,7 +139,7 @@ public class NeedVerificationServiceImpl implements NeedVerificationService {
 			"Community need #" + saved.getId() + " rejected (REJECTED). Reason: " + reason
 		);
 		notificationService.notifyUsers(
-			recipientService.getAllCoordinators(),
+			recipientService.getCoordinatorsForArea(saved.getArea()),
 			NotificationType.NEED_REJECTED,
 			NotificationSeverity.WARNING,
 			"Community need rejected",
@@ -155,6 +158,7 @@ public class NeedVerificationServiceImpl implements NeedVerificationService {
 		User coordinator = loadCoordinator(coordinatorEmail);
 		AidNeed need = aidNeedRepo.findByIdForUpdate(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Community need not found with id: " + id));
+		CoordinatorAreaSupport.requireAreaAccess(coordinator, need.getArea(), "cancel community needs");
 
 		if (request == null || request.getReason() == null || request.getReason().isBlank()) {
 			throw new BadRequestException("Cancellation reason is required.");

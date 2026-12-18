@@ -11,6 +11,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class RoleAccessController {
 
+	@GetMapping("/api/admin/access")
+	@PreAuthorize("hasRole('ADMIN')")
+	public ResponseEntity<Map<String, Object>> adminAccess(Authentication authentication) {
+		return ResponseEntity.ok(Map.of(
+			"role", "ADMIN",
+			"email", authentication.getName(),
+			"authorized", true
+		));
+	}
+
 	@GetMapping("/api/coordinator/access")
 	@PreAuthorize("hasRole('COORDINATOR')")
 	public ResponseEntity<Map<String, Object>> coordinatorAccess(Authentication authentication) {

@@ -58,11 +58,37 @@ export default function VolunteerTasksList() {
   return (
     <div className="card shadow-sm">
       <div className="card-body p-3 p-md-4">
-        <div className="mb-3">
-          <h1 className="h4 mb-1">My Assigned Dispatch Tasks</h1>
-          <p className="text-muted small mb-0">
-            Review assigned humanitarian pickups and deliveries, check schedules, and accept or decline assignments.
-          </p>
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h1 className="h4 mb-1">My Distribution Tasks</h1>
+            <p className="text-muted small mb-0">
+              Review assigned humanitarian pickups and deliveries, check schedules, and accept or decline assignments.
+            </p>
+          </div>
+          <Link to="/volunteer/history" className="btn btn-outline-secondary btn-sm">
+            Delivery History
+          </Link>
+        </div>
+
+        <div className="rl-workspace-tabs mb-3" role="tablist" aria-label="Task queue tabs">
+          {[
+            { label: 'All Active & Assigned', status: '' },
+            { label: 'New Assignments', status: 'ASSIGNED' },
+            { label: 'Accepted', status: 'ACCEPTED' },
+            { label: 'In Transit', status: 'PICKED_UP' },
+            { label: 'Awaiting Verification', status: 'DELIVERED' }
+          ].map((tab) => (
+            <button
+              key={tab.label}
+              type="button"
+              role="tab"
+              aria-selected={filters.status === tab.status}
+              className={`btn btn-sm border-0 rl-workspace-tab${filters.status === tab.status ? ' active' : ''}`}
+              onClick={() => setFilters((prev) => ({ ...prev, status: tab.status, page: 0 }))}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         <div className="row g-2 mb-3">

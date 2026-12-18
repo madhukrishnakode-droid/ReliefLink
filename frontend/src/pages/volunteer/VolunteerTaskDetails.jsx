@@ -262,9 +262,44 @@ export default function VolunteerTaskDetails() {
   const canVerifyOrSubmitProof = isDelivered && task.verificationStatus !== 'VERIFIED';
   const hasUnresolvedDiscrepancy = task.hasDiscrepancy && !task.discrepancyResolved;
 
+  const currentStep = (() => {
+    if (isConfirmed || task.verificationStatus === 'VERIFIED') return 6;
+    if (isDelivered && task.verificationStatus === 'UNDER_REVIEW') return 5;
+    if (isDelivered) return 4;
+    if (canDeliver) return 3;
+    if (canPickup) return 2;
+    return 1;
+  })();
+
+  const steps = [
+    { num: 1, label: 'Assigned' },
+    { num: 2, label: 'Accepted' },
+    { num: 3, label: 'Picked Up' },
+    { num: 4, label: 'Delivered' },
+    { num: 5, label: 'Verification' },
+    { num: 6, label: 'Confirmed' }
+  ];
+
   return (
     <div className="row justify-content-center">
       <div className="col-lg-9">
+        <div className="card shadow-sm border-0 mb-3">
+          <div className="card-body py-2 px-3">
+            <div className="rl-stepper" aria-label="Task delivery lifecycle progress">
+              {steps.map((s) => (
+                <span
+                  key={s.num}
+                  className={`rl-step-pill ${
+                    currentStep > s.num ? 'done' : currentStep === s.num ? 'current' : ''
+                  }`}
+                >
+                  {s.num}. {s.label}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <Link className="btn btn-outline-secondary btn-sm" to="/volunteer/tasks">
             &larr; Back to My Tasks

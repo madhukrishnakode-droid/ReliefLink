@@ -55,19 +55,19 @@ All protected routes require header `Authorization: Bearer <jwt>`. Cross-role ca
 
 ### 3.1 Authentication & Health (`AuthController`, `HealthController`)
 - `GET /api/health` (`Public`) — Returns `{ status: "UP", application: "ReliefLink", timestamp }`.
-- `POST /api/auth/register` (`Public`) — Fields: `name`, `email`, `password` (8–72 chars), `role` (`PARTNER` or `VOLUNTEER` only; `COORDINATOR` rejected with `403`). Returns `201`.
-- `POST /api/auth/login` (`Public`) — Fields: `email`, `password`. Returns `200` with `{ token, tokenType, expiresIn, userId, name, email, role }`.
-- `GET /api/auth/me` (`Authenticated`) — Returns current authenticated user profile without `passwordHash`.
+- `POST /api/auth/register` (`Public`) — Fields: `name`, `email`, `password` (8–72 chars), `role` (`PARTNER` or `VOLUNTEER` only; `ADMIN` and `COORDINATOR` rejected with `403`). Returns `201`.
+- `POST /api/auth/login` (`Public`) — Fields: `email`, `password`. Returns `200` with `{ token, tokenType, expiresIn, userId, name, email, role }`. Inactive accounts are blocked from logging in and active JWTs for deactivated users fail authentication immediately.
+- `GET /api/auth/me` (`Authenticated`) — Returns `{ id, name, email, role, active, assignedAreas }` without `passwordHash`.
 
-### 3.2 Partner Organization Management (`PartnerProfileController`, `CoordinatorPartnerController`)
+### 3.2 Administration & Partner Verification (`AdminController`, `AdminPartnerController`, `PartnerProfileController`, `CoordinatorPartnerController`)
+- `GET /api/admin/users`, `GET /api/admin/users/{id}`, `PATCH /api/admin/users/{id}/activate`, `PATCH /api/admin/users/{id}/deactivate` (`ADMIN`) — Manage accounts safely (blocks self-deactivation, deactivating the last active `ADMIN`, or unsafe deactivation with active operational work).
+- `POST /api/admin/coordinators`, `GET /api/admin/coordinators`, `PUT /api/admin/coordinators/{id}/areas` (`ADMIN`) — Create Field Coordinators and assign authorized `assignedAreas`.
+- `GET /api/admin/partners`, `GET /api/admin/partners/{id}`, `PATCH /api/admin/partners/{id}/approve`, `PATCH /api/admin/partners/{id}/reject` (`ADMIN`) — Search/filter organizations, review history, and transition `PENDING -> VERIFIED | REJECTED`.
 - `POST /api/partners` (`PARTNER`) — Register one organization per partner (`name`, `type`, `contactPerson`, `contactNumber`, `serviceArea`), initializes `PENDING`.
 - `GET /api/partners/me` (`PARTNER`) — View own organization profile (`404` if not yet registered).
 - `PUT /api/partners/me` (`PARTNER`) — Update details; `name`/`type`/`serviceArea` locked once `VERIFIED`.
 - `POST /api/partners/me/resubmit` (`PARTNER`) — Resubmit `REJECTED` profile back to `PENDING`.
-- `GET /api/coordinator/partners` (`COORDINATOR`) — Filter (`search`, `type`, `area`, `status`) + pagination.
-- `GET /api/coordinator/partners/{id}` (`COORDINATOR`) — Details + audit history.
-- `PATCH /api/coordinator/partners/{id}/approve` (`COORDINATOR`) — Transition `PENDING -> VERIFIED`.
-- `PATCH /api/coordinator/partners/{id}/reject` (`COORDINATOR`) — Transition `PENDING -> REJECTED` (requires `reason`).
+- `GET /api/coordinator/partners`, `GET /api/coordinator/partners/{id}` (`COORDINATOR`) — Read-only directory and profile access strictly limited to `VERIFIED` partner organizations.
 
 ### 3.3 Community Needs (`AidNeedController`, `ROLE_COORDINATOR`)
 - `POST /api/coordinator/needs` — Create need (`category`, `quantity > 0`, `unit`, `urgency`, `area`, `householdSizeBand`, `description`, `validUntil`), status `PENDING`.
@@ -114,22 +114,22 @@ All protected routes require header `Authorization: Bearer <jwt>`. Cross-role ca
 - `PATCH /api/coordinator/deliveries/{dispatchId}/confirm`, `/reject` (`COORDINATOR`) — Manual verification (`CONFIRMED`, `FULFILLED`) or evidence rejection (`REJECTED`, dispatch remains `DELIVERED`).
 - `GET /api/partner/contributions` (`PARTNER`) — Organization-owned verified contributions only.
 
-### 3.8 Dashboards (`CoordinatorDashboardController`, `PartnerDashboardController`, `VolunteerDashboardController`)
-- `GET /api/coordinator/dashboard` (`COORDINATOR`)
+### 3.8 Dashboards (`AdminController`, `CoordinatorDashboardController`, `PartnerDashboardController`, `VolunteerDashboardController`)
+- `GET /api/admin/dashboard` (`ADMIN`)
+- `GET /api/coordinator/dashboard` (`COORDINATOR`, scoped to `assignedAreas`)
 - `GET /api/partner/dashboard` (`PARTNER`)
 - `GET /api/volunteer/dashboard` (`VOLUNTEER`)
 
-### 3.9 Reports & CSV Exports (`ReportController`, `PartnerReportController`)
-- `GET /api/reports/{overview|needs|categories|areas|resources|allocations|deliveries|fulfilment|partners|volunteers|trends|impact}` (`COORDINATOR`)
-- `GET /api/reports/{reportType}/export` (`COORDINATOR`) — UTF-8 CSV download (`max-export-rows=5000`, `413` above limit, formula neutralization, `REPORT_EXPORTED` audit).
-- `GET /api/partner/reports/{contributions|resources}`, `GET /api/partner/reports/{contributions|resources}/export` (`PARTNER`).
+### 3.9 Reports & CSV Exports (`AdminReportController`, `ReportController`, `PartnerReportController`)
+- `GET /api/admin/reports/{reportType}`, `GET /api/admin/reports/{reportType}/export` (`ADMIN`, system-wide scope)
+- `GET /api/reports/{overview|needs|categories|areas|resources|allocations|deliveries|fulfilment|partners|volunteers|trends|impact}`, `GET /api/reports/{reportType}/export` (`COORDINATOR`, strictly scoped to `assignedAreas`; out-of-area filter rejected with `403`, max rows `5000`, formula neutralization, `REPORT_EXPORTED` audit)
+- `GET /api/partner/reports/{contributions|resources}`, `GET /api/partner/reports/{contributions|resources}/export` (`PARTNER`)
 
-### 3.10 Notifications & Audit History (`NotificationController`, `CoordinatorAuditController`)
+### 3.10 Notifications & Audit History (`NotificationController`, `AdminAuditController`)
 - `GET /api/notifications` (`Authenticated`, params: `read`, `type`, `severity`, `fromDate`, `toDate`, `page`, `size`)
 - `GET /api/notifications/summary` (`Authenticated`) — `{ unreadCount, totalCount, latestNotifications }`
-- `GET /api/notifications/unread-count`, `GET /api/notifications/{id}`, `PATCH /api/notifications/{id}/read`, `PATCH /api/notifications/read-all` (`Authenticated`, principal-owned only)
-- `GET /api/coordinator/audit` (`COORDINATOR`, params: `actorId`, `actorRole`, `action`, `entityType`, `entityId`, `source`, `fromDate`, `toDate`, `search`, `page`, `size`, `sort`)
-- `GET /api/coordinator/audit/{id}`, `GET /api/coordinator/audit/export` (`COORDINATOR`, CSV export + `AUDIT_EXPORTED` audit; `PUT`/`PATCH`/`DELETE` rejected with `405`)
+- `GET /api/notifications/unread-count`, `GET /api/notifications/{id}`, `PATCH /api/notifications/{id}/read`, `PATCH /api/notifications/read-all` (`Authenticated`, principal-owned only; Coordinator operational alerts routed strictly by `assignedAreas`)
+- `GET /api/admin/audit`, `GET /api/admin/audit/{id}`, `GET /api/admin/audit/export` (`ADMIN` only, params: `actorId`, `actorRole`, `action`, `entityType`, `entityId`, `source`, `fromDate`, `toDate`, `search`, `page`, `size`, `sort`; `PUT`/`PATCH`/`DELETE` rejected with `405`)
 
 ---
 
@@ -140,17 +140,18 @@ All protected routes require header `Authorization: Bearer <jwt>`. Cross-role ca
 | Module | Core Requirement | Backend Implementation | Frontend Route / Page | Verification | Status |
 |---|---|---|---|---|---|
 | M1 Foundation | Spring Boot + MySQL + React/Vite foundation | `ReliefLinkApplication`, `AppConfig`, `pom.xml`, `.env.example` | `App.jsx`, `MainLayout.jsx`, `HomePage.jsx`, `NotFoundPage.jsx` | `mvnw clean package`, `vite build` | Verified |
-| M2 Auth & RBAC | 3 roles (`COORDINATOR`, `PARTNER`, `VOLUNTEER`), BCrypt, stateless JWT, protected routes | `AuthController`, `AuthServiceImpl`, `SecurityConfig`, `JwtService`, `DataInitializer` | `/login`, `/register`, `/unauthorized`, `AuthContext.jsx`, `ProtectedRoute`, `RoleBasedRoute` | `AuthControllerIntegrationTest`, `AuthModule.test.jsx` | Verified |
-| M3 Partner Mgmt | One-org-per-partner registration, coordinator approval/rejection, resubmission | `PartnerProfileController`, `CoordinatorPartnerController`, `PartnerProfileServiceImpl`, `PartnerVerificationServiceImpl` | `/partner/organization`, `/partner/organization/register`, `/coordinator/partners`, `/coordinator/partners/:id` | `PartnerOrganizationIntegrationTest`, `PartnerModule.test.jsx` | Verified |
+| M2 Auth & RBAC | 4 roles (`ADMIN`, `COORDINATOR`, `PARTNER`, `VOLUNTEER`), active check, BCrypt, stateless JWT | `AuthController`, `AuthServiceImpl`, `SecurityConfig`, `JwtService`, `DataInitializer` | `/login`, `/register`, `/profile`, `/unauthorized`, `AuthContext.jsx` | `AuthControllerIntegrationTest`, `AdminAndRoleSeparationIntegrationTest`, `AuthModule.test.jsx` | Verified |
+| M3 Partner Mgmt | One-org-per-partner, Admin verification, Coordinator verified-only read | `PartnerProfileController`, `AdminPartnerController`, `CoordinatorPartnerController` | `/partner/organization*`, `/admin/organizations*`, `/coordinator/partners*` | `PartnerOrganizationIntegrationTest`, `PartnerModule.test.jsx` | Verified |
 | M4 Needs Mgmt | Community needs CRUD, verification, priority, auto-expiry | `AidNeedController`, `AidNeedServiceImpl`, `NeedVerificationServiceImpl`, `NeedExpiryServiceImpl` | `/coordinator/needs`, `/create`, `/:id`, `/:id/edit` | `AidNeedIntegrationTest`, `NeedModule.test.jsx` | Verified |
 | M5 Offers Mgmt | Verified-partner offer publish/edit/withdraw/expiry | `PartnerOfferController`, `CoordinatorOfferController`, `ResourceOfferServiceImpl`, `ResourceOfferExpiryServiceImpl` | `/partner/offers/*`, `/coordinator/offers/*` | `ResourceOfferIntegrationTest`, `OfferModule.test.jsx` | Verified |
 | M6 Matching & Allocation | Rule-based matching, partial allocation, pessimistic locks, centralized accounting | `ResourceMatchingController`, `CoordinatorAllocationController`, `PartnerAllocationController`, `AllocationServiceImpl`, `QuantityAccountingServiceImpl` | `/coordinator/matching/*`, `/coordinator/allocations/*`, `/partner/allocations/*` | `AllocationAndMatchingIntegrationTest`, `FinalIntegrationAndConcurrencyTest`, `AllocationModule.test.jsx` | Verified |
 | M7 Dispatch | Volunteer assignment, schedule overlap guard, accept/decline, reassign/replan | `CoordinatorDispatchController`, `CoordinatorVolunteerController`, `VolunteerTaskController`, `DispatchServiceImpl`, `VolunteerTaskServiceImpl` | `/coordinator/dispatch/*`, `/coordinator/volunteers`, `/volunteer/tasks/*` | `DispatchAndVolunteerIntegrationTest`, `DispatchModule.test.jsx` | Verified |
 | M8 Delivery & Fulfilment | Pickup, delivery reporting, 6-digit BCrypt ack code, proof upload, manual review | `VolunteerDeliveryController`, `CoordinatorDeliveryController`, `PartnerContributionController`, `DeliveryServiceImpl`, `AcknowledgementServiceImpl`, `DeliveryProofServiceImpl`, `FulfilmentServiceImpl` | `/volunteer/tasks/:id`, `/coordinator/deliveries/*`, `/partner/contributions` | `DeliveryAndFulfilmentIntegrationTest`, `DeliveryModule.test.jsx` | Verified |
-| M9 Dashboards | Database-derived role dashboards & KPIs | `CoordinatorDashboardController`, `PartnerDashboardController`, `VolunteerDashboardController` | `/coordinator/dashboard`, `/partner/dashboard`, `/volunteer/dashboard` | `RoleDashboardsIntegrationTest`, `DashboardModule.test.jsx` | Verified |
-| M10 Reports & Analytics | 12 analytical reports, SDG indicators, UTF-8 CSV exports | `ReportController`, `PartnerReportController`, `ReportServiceImpl`, `ReportExportServiceImpl`, `CsvSupport` | `/coordinator/reports/*`, `/partner/reports` | `ReportsAndAnalyticsIntegrationTest`, `ReportsModule.test.jsx` | Verified |
-| M11 Notifications & Audit | In-app notifications, 6 scheduled reminders, dedup constraint, immutable coordinator audit | `NotificationController`, `CoordinatorAuditController`, `NotificationServiceImpl`, `NotificationScheduler`, `AuditServiceImpl` | `NotificationBell`, `/notifications`, `/coordinator/audit` | `NotificationAndAuditIntegrationTest`, `NotificationAndAuditModule.test.jsx` | Verified |
-| M12 Integration & Docs | Full 12-step E2E workflow, Concurrency C & E, 404 route, cleanup, live API check | `FinalIntegrationAndConcurrencyTest`, `GlobalExceptionHandler` | `NotFoundPage.jsx`, `FinalIntegrationModule.test.jsx` | 55 backend + 50 frontend tests + live JAR/MySQL check (Automated Chrome DevTools unavailable) | Verified w/ documented browser note |
+| M9 Dashboards | Database-derived role dashboards & KPIs (Admin + area-scoped Coordinator) | `AdminController`, `AdminDashboardServiceImpl`, `CoordinatorDashboardController`, `PartnerDashboardController`, `VolunteerDashboardController` | `/admin/dashboard`, `/coordinator/dashboard`, `/partner/dashboard`, `/volunteer/dashboard` | `RoleDashboardsIntegrationTest`, `AdminAndRoleSeparationIntegrationTest`, `DashboardModule.test.jsx` | Verified |
+| M10 Reports & Analytics | 12 analytical reports, SDG indicators, UTF-8 CSV exports | `AdminReportController`, `ReportController`, `PartnerReportController`, `ReportServiceImpl`, `ReportExportServiceImpl`, `CsvSupport` | `/admin/reports/*`, `/coordinator/reports/*`, `/partner/reports` | `ReportsAndAnalyticsIntegrationTest`, `ReportsModule.test.jsx` | Verified |
+| M11 Notifications & Audit | Area-routed coordinator alerts, 6 scheduled reminders, immutable Admin audit | `NotificationController`, `AdminAuditController`, `NotificationServiceImpl`, `NotificationScheduler`, `AuditServiceImpl` | `NotificationBell`, `/notifications`, `/admin/audit` | `NotificationAndAuditIntegrationTest`, `NotificationAndAuditModule.test.jsx` | Verified |
+| M12 Integration & Docs | Full 12-step E2E workflow, Concurrency C & E, 404 route, cleanup, live API check | `FinalIntegrationAndConcurrencyTest`, `GlobalExceptionHandler` | `NotFoundPage.jsx`, `FinalIntegrationModule.test.jsx` | 58 backend + 54 frontend tests + live JAR/Vite/MySQL check (Chrome DevTools unavailable) | Verified w/ documented browser note |
+| M13 Admin & UX Polish | Admin role separation, Coordinator service-area isolation, unified dark-teal sidebar UI | `AdminController`, `AdminUserServiceImpl`, `CoordinatorAreaSupport` | `AuthenticatedLayout`, `Sidebar`, `TopHeader`, `WorkspaceTabs`, `/admin/*`, `/profile`, `/volunteer/history` | `AdminAndRoleSeparationIntegrationTest`, `AdminAndUxSimplification.test.jsx` | Verified |
 
 ---
 

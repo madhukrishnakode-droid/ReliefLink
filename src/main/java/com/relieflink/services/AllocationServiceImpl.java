@@ -32,6 +32,7 @@ import com.relieflink.exceptions.UnprocessableEntityException;
 import com.relieflink.models.AidNeed;
 import com.relieflink.models.Allocation;
 import com.relieflink.models.AllocationStatus;
+import com.relieflink.models.CoordinatorAreaSupport;
 import com.relieflink.models.DispatchStatus;
 import com.relieflink.models.DispatchTask;
 import com.relieflink.models.MeasurementUnit;
@@ -132,6 +133,7 @@ public class AllocationServiceImpl implements AllocationService {
 			.orElseThrow(() -> new ResourceNotFoundException(
 				"Community need not found with id: " + request.getNeedId()
 			));
+		CoordinatorAreaSupport.requireAreaAccess(coordinator, need.getArea(), "allocate resources for this area");
 
 		ResourceOffer offer = resourceOfferRepo.findByIdForUpdate(request.getOfferId())
 			.orElseThrow(() -> new ResourceNotFoundException(
@@ -234,6 +236,7 @@ public class AllocationServiceImpl implements AllocationService {
 	@Override
 	@Transactional(readOnly = true)
 	public PagedResponse<AllocationResponse> getCoordinatorAllocations(
+			String coordinatorEmail,
 			String search,
 			AllocationStatus status,
 			String category,
@@ -246,7 +249,16 @@ public class AllocationServiceImpl implements AllocationService {
 			int page,
 			int size,
 			String sort) {
+		User coordinator = loadUserWithRole(
+			coordinatorEmail,
+			Role.COORDINATOR,
+			"Only coordinators can view coordinator allocations."
+		);
 		validatePageAndDates(page, size, from, to);
+		List<String> assignedAreaKeys = CoordinatorAreaSupport.normalizedAreaKeys(coordinator);
+		if (assignedAreaKeys.isEmpty()) {
+			return new PagedResponse<>(List.of(), page, size, 0L, 0, true, true);
+		}
 		Sort sortOrder = parseSort(sort);
 		Pageable pageable = PageRequest.of(page, size, sortOrder);
 
@@ -256,6 +268,7 @@ public class AllocationServiceImpl implements AllocationService {
 
 		Specification<Allocation> spec = buildAllocationSpecification(
 			null,
+			assignedAreaKeys,
 			search,
 			status,
 			activeOnly,
@@ -277,9 +290,15 @@ public class AllocationServiceImpl implements AllocationService {
 
 	@Override
 	@Transactional(readOnly = true)
-	public AllocationDetailsDTO getCoordinatorAllocationById(Long id) {
+	public AllocationDetailsDTO getCoordinatorAllocationById(String coordinatorEmail, Long id) {
+		User coordinator = loadUserWithRole(
+			coordinatorEmail,
+			Role.COORDINATOR,
+			"Only coordinators can view allocation details."
+		);
 		Allocation allocation = allocationRepo.findDetailsById(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Allocation not found with id: " + id));
+		CoordinatorAreaSupport.requireAreaAccess(coordinator, allocation.getNeed().getArea(), "view allocation details");
 		return toDetailsDTO(allocation, false);
 	}
 
@@ -306,6 +325,7 @@ public class AllocationServiceImpl implements AllocationService {
 		// Lock AidNeed then ResourceOffer in the exact same order as createAllocation before locking Allocation.
 		AidNeed need = aidNeedRepo.findByIdForUpdate(ref.getNeed().getId())
 			.orElseThrow(() -> new ResourceNotFoundException("Community need not found for allocation #" + id));
+		CoordinatorAreaSupport.requireAreaAccess(coordinator, need.getArea(), "cancel allocations in this area");
 		ResourceOffer offer = resourceOfferRepo.findByIdForUpdate(ref.getOffer().getId())
 			.orElseThrow(() -> new ResourceNotFoundException("Resource offer not found for allocation #" + id));
 		Allocation allocation = allocationRepo.findByIdForUpdate(id)
@@ -415,6 +435,7 @@ public class AllocationServiceImpl implements AllocationService {
 
 		Specification<Allocation> spec = buildAllocationSpecification(
 			org.getId(),
+			null,
 			search,
 			status,
 			activeOnly,
@@ -610,6 +631,7 @@ public class AllocationServiceImpl implements AllocationService {
 
 	private Specification<Allocation> buildAllocationSpecification(
 			Long partnerIdScope,
+			List<String> coordinatorAreaKeys,
 			String search,
 			AllocationStatus status,
 			boolean activeOnly,
@@ -627,6 +649,9 @@ public class AllocationServiceImpl implements AllocationService {
 
 			if (partnerIdScope != null) {
 				predicates.add(cb.equal(partnerJoin.get("id"), partnerIdScope));
+			}
+			if (coordinatorAreaKeys != null) {
+				predicates.add(cb.lower(cb.trim(needJoin.get("area"))).in(coordinatorAreaKeys));
 			}
 
 			if (search != null && !search.isBlank()) {

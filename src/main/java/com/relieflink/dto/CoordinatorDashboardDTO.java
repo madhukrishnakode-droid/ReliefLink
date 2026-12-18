@@ -77,5 +77,8 @@ public class CoordinatorDashboardDTO {
 	private List<DashboardAttentionDTO> attentionItems;
 	private List<DashboardActivityDTO> recentActivities;
 
+	private List<String> assignedAreas;
+	private boolean areasAssigned;
+
 	private LocalDateTime generatedAt;
 }

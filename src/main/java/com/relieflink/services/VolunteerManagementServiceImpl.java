@@ -158,6 +158,7 @@ public class VolunteerManagementServiceImpl implements VolunteerManagementServic
 		return (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
 			predicates.add(cb.equal(root.get("role"), Role.VOLUNTEER));
+			predicates.add(cb.isTrue(root.get("active")));
 
 			if (search != null && !search.isBlank()) {
 				String trimmed = search.trim();

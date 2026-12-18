@@ -24,7 +24,7 @@ export default function PartnerOrganizationRegister() {
         replace: true,
         state: {
           message:
-            'Organization registered successfully and submitted for coordinator verification.'
+            'Organization registered successfully and submitted for administrator verification.'
         }
       });
     } catch (error) {
@@ -53,7 +53,7 @@ export default function PartnerOrganizationRegister() {
             </div>
 
             <div className="alert alert-info small" role="note">
-              Your organization must be reviewed and verified by a field coordinator before your
+              Your organization must be reviewed and verified by an administrator before your
               account becomes eligible to publish resource offers.
             </div>
 

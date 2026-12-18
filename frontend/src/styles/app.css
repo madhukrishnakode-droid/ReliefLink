@@ -1,6 +1,16 @@
+:root {
+  --rl-sidebar-bg: #0f3d3e;
+  --rl-sidebar-accent: #145355;
+  --rl-sidebar-active: #0d9488;
+  --rl-bg: #f4f7f8;
+  --rl-surface: #ffffff;
+  --rl-border: #e2e8f0;
+  --rl-text-muted: #5c6b73;
+}
+
 body {
-  background-color: #f8f9fa;
-  color: #212529;
+  background-color: var(--rl-bg);
+  color: #1e293b;
 }
 
 .badge-purple {
@@ -11,4 +21,196 @@ body {
 .badge-orange {
   background-color: #fd7e14;
   color: #212529;
+}
+
+/* Authenticated App Shell */
+.rl-shell {
+  display: flex;
+  min-height: 100vh;
+  background-color: var(--rl-bg);
+}
+
+.rl-sidebar {
+  width: 252px;
+  min-height: 100vh;
+  background: linear-gradient(180deg, var(--rl-sidebar-bg) 0%, #0b2c2d 100%);
+  color: #e2f1f1;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  transition: width 0.2s ease, transform 0.22s ease;
+  z-index: 1045;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.rl-sidebar.collapsed {
+  width: 72px;
+}
+
+.rl-sidebar-brand {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  padding: 0 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.rl-sidebar-nav {
+  padding: 0.75rem 0.65rem;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.rl-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.62rem 0.85rem;
+  border-radius: 0.55rem;
+  color: rgba(226, 241, 241, 0.86);
+  text-decoration: none;
+  font-size: 0.92rem;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.rl-nav-link:hover {
+  background-color: var(--rl-sidebar-accent);
+  color: #ffffff;
+}
+
+.rl-nav-link.active {
+  background-color: var(--rl-sidebar-active);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+.rl-sidebar.collapsed .rl-nav-label,
+.rl-sidebar.collapsed .rl-sidebar-role-box,
+.rl-sidebar.collapsed .rl-brand-text {
+  display: none;
+}
+
+.rl-main-wrapper {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rl-topbar {
+  height: 60px;
+  background-color: var(--rl-surface);
+  border-bottom: 1px solid var(--rl-border);
+  padding: 0 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+
+.rl-content {
+  flex: 1;
+  padding: 1.5rem 1.5rem 2.5rem;
+  max-width: 1400px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.rl-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 1040;
+}
+
+@media (max-width: 991.98px) {
+  .rl-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    width: 256px !important;
+  }
+
+  .rl-sidebar.mobile-open {
+    transform: translateX(0);
+  }
+
+  .rl-content {
+    padding: 1rem 0.85rem 2rem;
+  }
+}
+
+/* Workspace Tabs & Step Indicators */
+.rl-workspace-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  background: #ffffff;
+  border: 1px solid var(--rl-border);
+  border-radius: 0.65rem;
+  padding: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.rl-workspace-tab {
+  padding: 0.42rem 0.9rem;
+  border-radius: 0.45rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  text-decoration: none;
+  color: #475569;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.rl-workspace-tab:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.rl-workspace-tab.active {
+  background-color: #0f3d3e;
+  color: #ffffff;
+}
+
+.rl-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.rl-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background-color: #f1f5f9;
+  color: #64748b;
+}
+
+.rl-step-pill.done {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.rl-step-pill.current {
+  background-color: #ccfbf1;
+  color: #0f3d3e;
+  border: 1px solid #0d9488;
 }

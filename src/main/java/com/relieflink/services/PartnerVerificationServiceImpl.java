@@ -106,12 +106,37 @@ public class PartnerVerificationServiceImpl implements PartnerVerificationServic
 	}
 
 	@Override
+	@Transactional(readOnly = true)
+	public PagedResponse<PartnerDetailsDTO> getVerifiedOrganizations(
+			String search,
+			String type,
+			String area,
+			int page,
+			int size,
+			String sort) {
+		return getOrganizations(search, type, area, VerificationStatus.VERIFIED, page, size, sort);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public PartnerDetailsDTO getVerifiedOrganizationById(Long id) {
+		PartnerOrganization organization = partnerRepo.findDetailsById(id)
+			.orElseThrow(() -> new ResourceNotFoundException("Partner organization not found with id: " + id));
+		if (organization.getVerificationStatus() != VerificationStatus.VERIFIED) {
+			throw new AccessDeniedException(
+				"Field Coordinators can only inspect VERIFIED partner organizations."
+			);
+		}
+		return PartnerValidationSupport.toPartnerDetailsDTO(organization, null);
+	}
+
+	@Override
 	@Transactional
 	public PartnerDetailsDTO approveOrganization(
 			Long id,
-			String coordinatorEmail,
+			String adminEmail,
 			PartnerVerificationRequest request) {
-		User coordinator = loadCoordinatorUser(coordinatorEmail);
+		User admin = loadAdminUser(adminEmail);
 		PartnerOrganization organization = partnerRepo.findDetailsById(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Partner organization not found with id: " + id));
 
@@ -130,16 +155,16 @@ public class PartnerVerificationServiceImpl implements PartnerVerificationServic
 
 		organization.setVerificationStatus(VerificationStatus.VERIFIED);
 		organization.setVerificationRemarks(remarks);
-		organization.setVerifiedBy(coordinator);
+		organization.setVerifiedBy(admin);
 		organization.setVerifiedAt(LocalDateTime.now());
 
 		PartnerOrganization saved = partnerRepo.saveAndFlush(organization);
 		String auditDesc = remarks != null
-			? "Organization '" + saved.getName() + "' approved (VERIFIED). Remarks: " + remarks
-			: "Organization '" + saved.getName() + "' approved (VERIFIED).";
+			? "Organization '" + saved.getName() + "' approved (VERIFIED) by Admin. Remarks: " + remarks
+			: "Organization '" + saved.getName() + "' approved (VERIFIED) by Admin.";
 
 		auditService.recordEvent(
-			coordinator,
+			admin,
 			PartnerValidationSupport.ENTITY_TYPE_PARTNER,
 			saved.getId(),
 			"PARTNER_VERIFIED",
@@ -151,7 +176,7 @@ public class PartnerVerificationServiceImpl implements PartnerVerificationServic
 				NotificationType.PARTNER_VERIFIED,
 				NotificationSeverity.SUCCESS,
 				"Partner organization verified",
-				"Your organization '" + saved.getName() + "' has been verified and can now publish resource offers.",
+				"Your organization '" + saved.getName() + "' has been verified by an Admin and can now publish resource offers.",
 				PartnerValidationSupport.ENTITY_TYPE_PARTNER,
 				saved.getId(),
 				"PARTNER_VERIFIED:" + saved.getId() + ":" + saved.getVerifiedAt()
@@ -169,9 +194,9 @@ public class PartnerVerificationServiceImpl implements PartnerVerificationServic
 	@Transactional
 	public PartnerDetailsDTO rejectOrganization(
 			Long id,
-			String coordinatorEmail,
+			String adminEmail,
 			PartnerRejectionRequest request) {
-		User coordinator = loadCoordinatorUser(coordinatorEmail);
+		User admin = loadAdminUser(adminEmail);
 		PartnerOrganization organization = partnerRepo.findDetailsById(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Partner organization not found with id: " + id));
 
@@ -189,16 +214,16 @@ public class PartnerVerificationServiceImpl implements PartnerVerificationServic
 
 		organization.setVerificationStatus(VerificationStatus.REJECTED);
 		organization.setVerificationRemarks(reason);
-		organization.setVerifiedBy(coordinator);
+		organization.setVerifiedBy(admin);
 		organization.setVerifiedAt(LocalDateTime.now());
 
 		PartnerOrganization saved = partnerRepo.saveAndFlush(organization);
 		auditService.recordEvent(
-			coordinator,
+			admin,
 			PartnerValidationSupport.ENTITY_TYPE_PARTNER,
 			saved.getId(),
 			"PARTNER_REJECTED",
-			"Organization '" + saved.getName() + "' rejected (REJECTED). Reason: " + reason
+			"Organization '" + saved.getName() + "' rejected (REJECTED) by Admin. Reason: " + reason
 		);
 		recipientService.resolvePartnerOwner(saved).ifPresent(owner ->
 			notificationService.notifyUser(
@@ -206,7 +231,7 @@ public class PartnerVerificationServiceImpl implements PartnerVerificationServic
 				NotificationType.PARTNER_REJECTED,
 				NotificationSeverity.WARNING,
 				"Partner organization application rejected",
-				"Your organization '" + saved.getName() + "' was rejected. Reason: " + reason,
+				"Your organization '" + saved.getName() + "' was rejected during Admin review. Reason: " + reason,
 				PartnerValidationSupport.ENTITY_TYPE_PARTNER,
 				saved.getId(),
 				"PARTNER_REJECTED:" + saved.getId() + ":" + saved.getVerifiedAt()
@@ -244,12 +269,12 @@ public class PartnerVerificationServiceImpl implements PartnerVerificationServic
 		return organization;
 	}
 
-	private User loadCoordinatorUser(String coordinatorEmail) {
-		String normalizedEmail = PartnerValidationSupport.normalizeEmail(coordinatorEmail);
+	private User loadAdminUser(String adminEmail) {
+		String normalizedEmail = PartnerValidationSupport.normalizeEmail(adminEmail);
 		User user = userRepo.findByEmail(normalizedEmail)
-			.orElseThrow(() -> new ResourceNotFoundException("Authenticated coordinator user not found."));
-		if (user.getRole() != Role.COORDINATOR) {
-			throw new AccessDeniedException("Only coordinators can perform verification decisions.");
+			.orElseThrow(() -> new ResourceNotFoundException("Authenticated administrator user not found."));
+		if (user.getRole() != Role.ADMIN) {
+			throw new AccessDeniedException("Only administrators can perform organization verification decisions.");
 		}
 		return user;
 	}

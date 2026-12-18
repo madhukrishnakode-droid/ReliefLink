@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.relieflink.models.CoordinatorAreaSupport;
 import com.relieflink.models.DispatchTask;
 import com.relieflink.models.PartnerOrganization;
 import com.relieflink.models.ResourceOffer;
@@ -21,13 +22,28 @@ public class NotificationRecipientService {
 	private UserRepo userRepo;
 
 	@Transactional(readOnly = true)
+	public List<User> getAllAdmins() {
+		return userRepo.findByRoleAndActiveTrueOrderByNameAsc(Role.ADMIN);
+	}
+
+	@Transactional(readOnly = true)
 	public List<User> getAllCoordinators() {
-		return userRepo.findByRoleOrderByNameAsc(Role.COORDINATOR);
+		return userRepo.findByRoleAndActiveTrueOrderByNameAsc(Role.COORDINATOR);
+	}
+
+	@Transactional(readOnly = true)
+	public List<User> getCoordinatorsForArea(String area) {
+		if (area == null || area.isBlank()) {
+			return List.of();
+		}
+		return userRepo.findByRoleAndActiveTrueOrderByNameAsc(Role.COORDINATOR).stream()
+			.filter(coordinator -> CoordinatorAreaSupport.hasAreaAccess(coordinator, area))
+			.toList();
 	}
 
 	@Transactional(readOnly = true)
 	public List<User> getAllVolunteers() {
-		return userRepo.findByRoleOrderByNameAsc(Role.VOLUNTEER);
+		return userRepo.findByRoleAndActiveTrueOrderByNameAsc(Role.VOLUNTEER);
 	}
 
 	public Optional<User> resolvePartnerOwner(PartnerOrganization partner) {

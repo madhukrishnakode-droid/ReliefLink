@@ -8,6 +8,7 @@ import com.relieflink.models.UrgencyLevel;
 public interface ResourceMatchingService {
 
 	PagedResponse<MatchingNeedDTO> getEligibleNeeds(
+		String coordinatorEmail,
 		String search,
 		String category,
 		String area,
@@ -19,6 +20,7 @@ public interface ResourceMatchingService {
 	);
 
 	PagedResponse<MatchingOfferDTO> getMatchingOffersForNeed(
+		String coordinatorEmail,
 		Long needId,
 		String search,
 		String area,

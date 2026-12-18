@@ -18,6 +18,7 @@ import com.relieflink.models.UrgencyLevel;
 public interface DispatchService {
 
 	PagedResponse<EligibleAllocationDTO> getEligibleAllocationsForDispatch(
+		String coordinatorEmail,
 		String search,
 		String category,
 		UrgencyLevel urgency,
@@ -30,6 +31,7 @@ public interface DispatchService {
 	DispatchDetailsDTO createDispatch(String coordinatorEmail, DispatchRequest request);
 
 	PagedResponse<DispatchResponse> getCoordinatorDispatches(
+		String coordinatorEmail,
 		String search,
 		Long volunteerId,
 		Long partnerId,
@@ -44,7 +46,7 @@ public interface DispatchService {
 		String sort
 	);
 
-	DispatchDetailsDTO getCoordinatorDispatchById(Long id);
+	DispatchDetailsDTO getCoordinatorDispatchById(String coordinatorEmail, Long id);
 
 	DispatchDetailsDTO reassignVolunteer(Long id, String coordinatorEmail, DispatchReassignmentRequest request);
 

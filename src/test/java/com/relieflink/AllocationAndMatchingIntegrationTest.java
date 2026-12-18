@@ -564,6 +564,9 @@ class AllocationAndMatchingIntegrationTest {
 		user.setEmail(email);
 		user.setPasswordHash(passwordEncoder.encode(rawPassword));
 		user.setRole(role);
+		if (role == Role.COORDINATOR) {
+			user.setAssignedAreaList(List.of("Central Zone", "North Zone"));
+		}
 		return userRepo.save(user);
 	}
 

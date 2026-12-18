@@ -568,6 +568,12 @@ class AidNeedIntegrationTest {
 		user.setEmail(email);
 		user.setPasswordHash(passwordEncoder.encode(rawPassword));
 		user.setRole(role);
+		if (role == Role.COORDINATOR) {
+			user.setAssignedAreaList(List.of(
+				"East Coastal Ward", "North Zone", "Harbor East", "Harbor Ward", "River Ward",
+				"West Ward", "Camp A", "Camp B", "North Sector", "South Sector", "North Valley", "Central Hub", "Test Sector"
+			));
+		}
 		return userRepo.save(user);
 	}
 

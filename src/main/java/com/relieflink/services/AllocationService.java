@@ -13,23 +13,8 @@ public interface AllocationService {
 
 	AllocationResponse createAllocation(String coordinatorEmail, AllocationRequest request);
 
-	default PagedResponse<AllocationResponse> getCoordinatorAllocations(
-		String search,
-		AllocationStatus status,
-		String category,
-		String area,
-		Long needId,
-		Long offerId,
-		LocalDateTime from,
-		LocalDateTime to,
-		int page,
-		int size,
-		String sort
-	) {
-		return getCoordinatorAllocations(search, status, category, area, needId, offerId, from, to, false, page, size, sort);
-	}
-
 	PagedResponse<AllocationResponse> getCoordinatorAllocations(
+		String coordinatorEmail,
 		String search,
 		AllocationStatus status,
 		String category,
@@ -44,7 +29,7 @@ public interface AllocationService {
 		String sort
 	);
 
-	AllocationDetailsDTO getCoordinatorAllocationById(Long id);
+	AllocationDetailsDTO getCoordinatorAllocationById(String coordinatorEmail, Long id);
 
 	AllocationDetailsDTO cancelAllocation(Long id, String coordinatorEmail, AllocationCancellationRequest request);
 

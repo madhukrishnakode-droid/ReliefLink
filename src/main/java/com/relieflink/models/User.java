@@ -77,6 +77,12 @@ public class User {
 	@Column(nullable = false, length = 20)
 	private Role role;
 
+	@Column(name = "is_active", nullable = false)
+	private boolean active = true;
+
+	@Column(name = "assigned_areas", columnDefinition = "TEXT")
+	private String assignedAreas;
+
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private LocalDateTime createdAt;
@@ -114,5 +120,13 @@ public class User {
 		if (name != null) {
 			name = name.trim();
 		}
+	}
+
+	public List<String> getAssignedAreaList() {
+		return CoordinatorAreaSupport.parseStoredAreas(assignedAreas);
+	}
+
+	public void setAssignedAreaList(List<String> areas) {
+		this.assignedAreas = CoordinatorAreaSupport.serializeAreas(areas);
 	}
 }

@@ -31,5 +31,13 @@ public interface UserRepo extends JpaRepository<User, Long>, JpaSpecificationExe
 
 	long countByRole(Role role);
 
+	long countByRoleAndActiveTrue(Role role);
+
+	long countByActiveTrue();
+
+	long countByActiveFalse();
+
 	java.util.List<User> findByRoleOrderByNameAsc(Role role);
+
+	java.util.List<User> findByRoleAndActiveTrueOrderByNameAsc(Role role);
 }

@@ -499,6 +499,9 @@ class ResourceOfferIntegrationTest {
 		user.setEmail(email);
 		user.setPasswordHash(passwordEncoder.encode(rawPassword));
 		user.setRole(role);
+		if (role == Role.COORDINATOR) {
+			user.setAssignedAreaList(List.of("Harbor Warehouse", "Central Zone", "North Zone"));
+		}
 		return userRepo.save(user);
 	}
 

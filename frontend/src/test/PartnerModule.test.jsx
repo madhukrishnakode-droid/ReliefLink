@@ -1,12 +1,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as adminApi from '../api/adminApi';
 import * as authApi from '../api/authApi';
 import * as partnerApi from '../api/partnerApi';
 import { AuthProvider } from '../context/AuthContext';
 import AppRoutes from '../routes/AppRoutes';
 import { TOKEN_STORAGE_KEY } from '../utils/constants';
 
+vi.mock('../api/adminApi');
 vi.mock('../api/authApi');
 vi.mock('../api/partnerApi');
 
@@ -185,13 +187,13 @@ describe('ReliefLink Partner Organization Management Frontend', () => {
     expect(screen.getByLabelText(/contact person/i)).not.toBeDisabled();
   });
 
-  it('allows coordinator to list, approve, and reject partner organizations', async () => {
-    localStorage.setItem(TOKEN_STORAGE_KEY, 'coord-jwt');
+  it('allows admin to list, approve, and reject partner organizations while coordinator is read-only verified', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'admin-jwt');
     authApi.getCurrentUser.mockResolvedValue({
       id: 99,
-      name: 'Coordinator',
-      email: 'coord@relieflink.org',
-      role: 'COORDINATOR'
+      name: 'Platform Admin',
+      email: 'admin@relieflink.org',
+      role: 'ADMIN'
     });
 
     const pendingOrg = {
@@ -205,7 +207,7 @@ describe('ReliefLink Partner Organization Management Frontend', () => {
       createdAt: '2026-12-18T09:20:00'
     };
 
-    partnerApi.getOrganizations.mockResolvedValue({
+    adminApi.getAdminOrganizations.mockResolvedValue({
       content: [pendingOrg],
       page: 0,
       size: 10,
@@ -214,30 +216,54 @@ describe('ReliefLink Partner Organization Management Frontend', () => {
       first: true,
       last: true
     });
-    partnerApi.approveOrganization.mockResolvedValue({
+    adminApi.approveAdminOrganization.mockResolvedValue({
       ...pendingOrg,
       verificationStatus: 'VERIFIED'
     });
 
-    renderApp(['/coordinator/partners']);
+    const { unmount } = renderApp(['/admin/organizations']);
 
     expect(await screen.findByText('Sunrise Aid')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^approve$/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /confirm approve/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /confirm approval/i }));
 
     await waitFor(() => {
-      expect(partnerApi.approveOrganization).toHaveBeenCalledWith(21, '');
+      expect(adminApi.approveAdminOrganization).toHaveBeenCalledWith(21, '');
     });
-    expect(await screen.findByText(/has been approved/i)).toBeInTheDocument();
-  });
+    expect(await screen.findByText(/verified successfully/i)).toBeInTheDocument();
+    unmount();
 
-  it('allows coordinator review page rejection with required reason', async () => {
+    // Coordinator sees verified partner organizations read-only with no approve/reject actions
     localStorage.setItem(TOKEN_STORAGE_KEY, 'coord-jwt');
     authApi.getCurrentUser.mockResolvedValue({
-      id: 99,
-      name: 'Coordinator',
+      id: 50,
+      name: 'Field Coordinator',
       email: 'coord@relieflink.org',
-      role: 'COORDINATOR'
+      role: 'COORDINATOR',
+      assignedAreas: ['North Zone']
+    });
+    partnerApi.getOrganizations.mockResolvedValue({
+      content: [{ ...pendingOrg, verificationStatus: 'VERIFIED' }],
+      page: 0,
+      size: 10,
+      totalElements: 1,
+      totalPages: 1,
+      first: true,
+      last: true
+    });
+    renderApp(['/coordinator/partners']);
+    expect(await screen.findByText('Verified Partner Organizations')).toBeInTheDocument();
+    expect(await screen.findByText('Sunrise Aid')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /approve/i })).not.toBeInTheDocument();
+  });
+
+  it('allows admin review page rejection with required reason', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'admin-jwt');
+    authApi.getCurrentUser.mockResolvedValue({
+      id: 99,
+      name: 'Platform Admin',
+      email: 'admin@relieflink.org',
+      role: 'ADMIN'
     });
 
     const pendingDetails = {
@@ -247,36 +273,36 @@ describe('ReliefLink Partner Organization Management Frontend', () => {
       contactPerson: 'Neha',
       contactNumber: '9876543210',
       serviceArea: 'Harbor Ward',
-      ownerName: 'Neha',
-      ownerEmail: 'neha@relieflink.org',
+      accountOwnerName: 'Neha',
+      accountOwnerEmail: 'neha@relieflink.org',
       verificationStatus: 'PENDING',
       createdAt: '2026-12-18T09:20:00',
       updatedAt: '2026-12-18T09:20:00',
       verificationHistory: []
     };
-    partnerApi.getOrganizationById.mockResolvedValue(pendingDetails);
-    partnerApi.rejectOrganization.mockResolvedValue({
+    adminApi.getAdminOrganizationById.mockResolvedValue(pendingDetails);
+    adminApi.rejectAdminOrganization.mockResolvedValue({
       ...pendingDetails,
       verificationStatus: 'REJECTED',
       verificationRemarks: 'Invalid phone line'
     });
 
-    renderApp(['/coordinator/partners/30']);
+    renderApp(['/admin/organizations/30']);
 
     expect(await screen.findByText('Harbor Care')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /reject organization/i }));
+    fireEvent.click(screen.getByRole('button', { name: /reject application/i }));
     expect(await screen.findByText(/rejection reason is required/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/rejection reason/i), {
       target: { value: 'Invalid phone line' }
     });
-    fireEvent.click(screen.getByRole('button', { name: /reject organization/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /confirm reject/i }));
+    fireEvent.click(screen.getByRole('button', { name: /reject application/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /reject organization/i }));
 
     await waitFor(() => {
-      expect(partnerApi.rejectOrganization).toHaveBeenCalledWith('30', 'Invalid phone line');
+      expect(adminApi.rejectAdminOrganization).toHaveBeenCalledWith('30', 'Invalid phone line');
     });
-    expect(await screen.findByText(/organization rejected with reason recorded/i)).toBeInTheDocument();
+    expect(await screen.findByText(/organization rejected with feedback recorded/i)).toBeInTheDocument();
   });
 
   it('enforces role-based route protection for volunteer and partner routes', async () => {

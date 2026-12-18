@@ -36,4 +36,6 @@ public interface AuditEventRepo extends JpaRepository<AuditEvent, Long>, JpaSpec
 		+ "WHERE a.actor IS NOT NULL AND a.action IN :actions "
 		+ "GROUP BY a.actor.id, a.action")
 	List<Object[]> countHistoricalActionsByActor(@Param("actions") Collection<String> actions);
+
+	long countByActorId(Long actorId);
 }

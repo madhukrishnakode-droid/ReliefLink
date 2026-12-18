@@ -102,7 +102,9 @@ public class AuthServiceImpl implements AuthService {
 			user.getId(),
 			user.getName(),
 			user.getEmail(),
-			user.getRole()
+			user.getRole(),
+			user.isActive(),
+			user.getAssignedAreaList()
 		);
 	}
 
@@ -133,8 +135,8 @@ public class AuthServiceImpl implements AuthService {
 			throw new BadRequestException("Role is required and must be PARTNER or VOLUNTEER.");
 		}
 		String normalized = rawRole.trim().toUpperCase(Locale.ROOT);
-		if (Role.COORDINATOR.name().equals(normalized)) {
-			throw new AccessDeniedException("Coordinator accounts cannot be registered publicly.");
+		if (Role.COORDINATOR.name().equals(normalized) || Role.ADMIN.name().equals(normalized)) {
+			throw new AccessDeniedException("Administrative and coordinator accounts cannot be registered publicly.");
 		}
 		if (Role.PARTNER.name().equals(normalized)) {
 			return Role.PARTNER;
@@ -151,6 +153,8 @@ public class AuthServiceImpl implements AuthService {
 			user.getName(),
 			user.getEmail(),
 			user.getRole(),
+			user.isActive(),
+			user.getAssignedAreaList(),
 			user.getCreatedAt()
 		);
 	}

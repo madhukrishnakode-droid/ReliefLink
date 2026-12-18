@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { getCoordinatorDispatches } from '../../../api/dispatchApi';
 import { getVolunteers } from '../../../api/volunteerApi';
 import DispatchStatusBadge from '../../../components/DispatchStatusBadge';
+import { DistributionTabs } from '../../../components/layout/WorkspaceTabs';
 import { DISPATCH_STATUSES, RESOURCE_CATEGORIES } from '../../../utils/constants';
 
 function formatDateTime(value) {
@@ -81,13 +82,15 @@ export default function CoordinatorDispatchList() {
   const tasks = pageData?.content || [];
 
   return (
-    <div className="card shadow-sm">
-      <div className="card-body p-4">
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <div>
-            <h1 className="h4 mb-1">Dispatch Management</h1>
-            <p className="text-muted small mb-0">
-              Coordinate volunteer assignments, pickup/delivery schedules, and field dispatch tasks.
+    <>
+      <DistributionTabs />
+      <div className="card shadow-sm border-0">
+        <div className="card-body p-4">
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h1 className="h4 mb-1">Distribution Tasks</h1>
+              <p className="text-muted small mb-0">
+                Coordinate volunteer assignments, pickup/delivery schedules, and field distribution tasks.
             </p>
           </div>
           <div className="d-flex gap-2">
@@ -324,5 +327,6 @@ export default function CoordinatorDispatchList() {
         )}
       </div>
     </div>
+    </>
   );
 }

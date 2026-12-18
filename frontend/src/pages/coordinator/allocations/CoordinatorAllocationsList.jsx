@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getCoordinatorAllocations } from '../../../api/allocationApi';
 import AllocationStatusBadge from '../../../components/AllocationStatusBadge';
+import { ResourceMatchingTabs } from '../../../components/layout/WorkspaceTabs';
 import { UrgencyBadge } from '../../../components/NeedBadges';
 import { ALLOCATION_STATUSES, RESOURCE_CATEGORIES } from '../../../utils/constants';
 
@@ -70,7 +71,9 @@ export default function CoordinatorAllocationsList() {
   const allocations = pageData?.content || [];
 
   return (
-    <div className="card shadow-sm">
+    <>
+      <ResourceMatchingTabs />
+      <div className="card shadow-sm border-0">
       <div className="card-body p-4">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
@@ -283,5 +286,6 @@ export default function CoordinatorAllocationsList() {
         )}
       </div>
     </div>
+    </>
   );
 }

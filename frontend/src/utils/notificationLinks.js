@@ -17,10 +17,33 @@ export function resolveNotificationEntityPath(entityType, entityId, role, notifi
   const normalizedType = String(entityType).trim();
   const hasId = entityId !== null && entityId !== undefined && Number(entityId) > 0;
 
+  if (role === ROLES.ADMIN) {
+    switch (normalizedType) {
+      case 'PartnerOrganization':
+        return hasId ? `/admin/organizations/${entityId}` : '/admin/organizations';
+      case 'User':
+        if (notificationType === 'COORDINATOR_CREATED' || notificationType === 'COORDINATOR_AREAS_UPDATED') {
+          return '/admin/coordinators';
+        }
+        return '/admin/users';
+      case 'AuditHistory':
+        return '/admin/audit';
+      case 'AidNeed':
+      case 'ResourceOffer':
+      case 'Allocation':
+      case 'DispatchTask':
+        return '/admin/reports';
+      default:
+        return null;
+    }
+  }
+
   if (role === ROLES.COORDINATOR) {
     switch (normalizedType) {
       case 'PartnerOrganization':
-        return hasId ? `/coordinator/partners/${entityId}` : '/coordinator/partners';
+        return '/coordinator/partners';
+      case 'User':
+        return notificationType === 'COORDINATOR_AREAS_UPDATED' ? '/profile' : '/coordinator/dashboard';
       case 'AidNeed':
         return hasId ? `/coordinator/needs/${entityId}` : '/coordinator/needs';
       case 'ResourceOffer':
@@ -33,7 +56,7 @@ export function resolveNotificationEntityPath(entityType, entityId, role, notifi
         }
         return hasId ? `/coordinator/dispatch/${entityId}` : '/coordinator/dispatch';
       case 'AuditHistory':
-        return '/coordinator/audit';
+        return '/coordinator/reports';
       default:
         return null;
     }

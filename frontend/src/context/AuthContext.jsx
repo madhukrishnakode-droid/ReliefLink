@@ -78,6 +78,8 @@ export function AuthProvider({ children }) {
       user,
       token,
       role: user?.role || null,
+      assignedAreas: Array.isArray(user?.assignedAreas) ? user.assignedAreas : [],
+      active: user?.active !== false,
       isAuthenticated: Boolean(user && token),
       loading,
       login,

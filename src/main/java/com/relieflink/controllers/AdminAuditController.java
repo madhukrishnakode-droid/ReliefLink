@@ -22,9 +22,9 @@ import com.relieflink.services.AuditService;
 import com.relieflink.services.ReportExportService;
 
 @RestController
-@RequestMapping("/api/coordinator/audit")
-@PreAuthorize("hasRole('COORDINATOR')")
-public class CoordinatorAuditController {
+@RequestMapping("/api/admin/audit")
+@PreAuthorize("hasRole('ADMIN')")
+public class AdminAuditController {
 
 	private static final MediaType TEXT_CSV_UTF8 = new MediaType("text", "csv", StandardCharsets.UTF_8);
 

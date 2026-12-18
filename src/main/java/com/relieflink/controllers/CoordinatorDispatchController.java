@@ -42,6 +42,7 @@ public class CoordinatorDispatchController {
 
 	@GetMapping("/eligible-allocations")
 	public ResponseEntity<PagedResponse<EligibleAllocationDTO>> getEligibleAllocations(
+			Authentication authentication,
 			@RequestParam(required = false) String search,
 			@RequestParam(required = false) String category,
 			@RequestParam(required = false) UrgencyLevel urgency,
@@ -50,7 +51,9 @@ public class CoordinatorDispatchController {
 			@RequestParam(defaultValue = "10") int size,
 			@RequestParam(defaultValue = "createdAt,desc") String sort) {
 		return ResponseEntity.ok(
-			dispatchService.getEligibleAllocationsForDispatch(search, category, urgency, area, page, size, sort)
+			dispatchService.getEligibleAllocationsForDispatch(
+				authentication.getName(), search, category, urgency, area, page, size, sort
+			)
 		);
 	}
 
@@ -64,6 +67,7 @@ public class CoordinatorDispatchController {
 
 	@GetMapping
 	public ResponseEntity<PagedResponse<DispatchResponse>> getDispatches(
+			Authentication authentication,
 			@RequestParam(required = false) String search,
 			@RequestParam(required = false) Long volunteerId,
 			@RequestParam(required = false) Long partnerId,
@@ -78,14 +82,14 @@ public class CoordinatorDispatchController {
 			@RequestParam(defaultValue = "plannedDeliveryAt,asc") String sort) {
 		return ResponseEntity.ok(
 			dispatchService.getCoordinatorDispatches(
-				search, volunteerId, partnerId, category, area, status, from, to, overdue, page, size, sort
+				authentication.getName(), search, volunteerId, partnerId, category, area, status, from, to, overdue, page, size, sort
 			)
 		);
 	}
 
 	@GetMapping("/{id}")
-	public ResponseEntity<DispatchDetailsDTO> getDispatchById(@PathVariable Long id) {
-		return ResponseEntity.ok(dispatchService.getCoordinatorDispatchById(id));
+	public ResponseEntity<DispatchDetailsDTO> getDispatchById(@PathVariable Long id, Authentication authentication) {
+		return ResponseEntity.ok(dispatchService.getCoordinatorDispatchById(authentication.getName(), id));
 	}
 
 	@PatchMapping("/{id}/reassign")

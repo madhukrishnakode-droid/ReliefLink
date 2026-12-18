@@ -136,7 +136,7 @@ public class DeliveryServiceImpl implements DeliveryService {
 				+ " (" + offer.getResourceName() + ") for Dispatch #" + saved.getId() + "." + remarkDesc
 		);
 		notificationService.notifyUsers(
-			recipientService.getAllCoordinators(),
+			recipientService.getCoordinatorsForArea(allocation.getNeed().getArea()),
 			NotificationType.RESOURCE_PICKED_UP,
 			NotificationSeverity.INFO,
 			"Resource picked up by volunteer",
@@ -260,7 +260,7 @@ public class DeliveryServiceImpl implements DeliveryService {
 				+ " — awaiting verification." + lateNote
 		);
 		notificationService.notifyUsers(
-			recipientService.getAllCoordinators(),
+			recipientService.getCoordinatorsForArea(allocation.getNeed().getArea()),
 			NotificationType.DELIVERY_AWAITING_VERIFICATION,
 			NotificationSeverity.WARNING,
 			"Delivery reported — verification required",
@@ -373,7 +373,7 @@ public class DeliveryServiceImpl implements DeliveryService {
 				+ " on Dispatch #" + task.getId() + actualQtyText + ". Remarks: " + request.getRemarks().trim()
 		);
 		notificationService.notifyUsers(
-			recipientService.getAllCoordinators(),
+			recipientService.getCoordinatorsForArea(allocation.getNeed().getArea()),
 			NotificationType.DELIVERY_DISCREPANCY_REPORTED,
 			NotificationSeverity.CRITICAL,
 			"Delivery discrepancy reported",

@@ -109,9 +109,25 @@ function getFilterConfig(type) {
   }
 }
 
-export default function CoordinatorReportsPage() {
+export default function CoordinatorReportsPage({
+  reportScope = 'COORDINATOR',
+  basePath = '/coordinator/reports',
+  headingPrefix = 'Reports & Analytics'
+} = {}) {
   const { reportType: rawType } = useParams();
   const reportType = REPORT_TABS.some((t) => t.key === rawType) ? rawType : 'overview';
+  const tabs = useMemo(
+    () =>
+      REPORT_TABS.map((t) => ({
+        ...t,
+        path: t.key === 'overview' ? basePath : `${basePath}/${t.key}`
+      })),
+    [basePath]
+  );
+  const requestConfig = useMemo(
+    () => (reportScope === 'ADMIN' ? { reportScope: 'ADMIN' } : undefined),
+    [reportScope]
+  );
 
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [page, setPage] = useState(0);
@@ -134,11 +150,12 @@ export default function CoordinatorReportsPage() {
     setError('');
     try {
       const common = { ...filters, page, size: 20, sort };
+      const callApi = (fn, params) => (requestConfig ? fn(params, requestConfig) : fn(params));
       let res;
       if (reportType === 'overview') {
         const [ov, tr] = await Promise.all([
-          getReportOverview(filters),
-          getTrendReport({ ...filters, grouping: filters.grouping || 'DAILY' })
+          callApi(getReportOverview, filters),
+          callApi(getTrendReport, { ...filters, grouping: filters.grouping || 'DAILY' })
         ]);
         if (seq !== seqRef.current) {
           return;
@@ -150,27 +167,27 @@ export default function CoordinatorReportsPage() {
       }
 
       if (reportType === 'needs') {
-        res = await getNeedsReport(common);
+        res = await callApi(getNeedsReport, common);
       } else if (reportType === 'categories') {
-        res = await getCategoryReport(filters);
+        res = await callApi(getCategoryReport, filters);
       } else if (reportType === 'areas') {
-        res = await getAreaReport({ ...filters, sort });
+        res = await callApi(getAreaReport, { ...filters, sort });
       } else if (reportType === 'resources') {
-        res = await getResourceUtilizationReport(common);
+        res = await callApi(getResourceUtilizationReport, common);
       } else if (reportType === 'allocations') {
-        res = await getAllocationReport(common);
+        res = await callApi(getAllocationReport, common);
       } else if (reportType === 'deliveries') {
-        res = await getDeliveryPerformanceReport(common);
+        res = await callApi(getDeliveryPerformanceReport, common);
       } else if (reportType === 'fulfilment') {
-        res = await getFulfilmentReport(common);
+        res = await callApi(getFulfilmentReport, common);
       } else if (reportType === 'partners') {
-        res = await getPartnerContributionReport(common);
+        res = await callApi(getPartnerContributionReport, common);
       } else if (reportType === 'volunteers') {
-        res = await getVolunteerActivityReport(common);
+        res = await callApi(getVolunteerActivityReport, common);
       } else if (reportType === 'impact') {
         const [imp, tr] = await Promise.all([
-          getImpactReport(filters),
-          getTrendReport({ ...filters, grouping: 'WEEKLY' })
+          callApi(getImpactReport, filters),
+          callApi(getTrendReport, { ...filters, grouping: 'WEEKLY' })
         ]);
         if (seq !== seqRef.current) {
           return;
@@ -193,7 +210,7 @@ export default function CoordinatorReportsPage() {
         setLoading(false);
       }
     }
-  }, [reportType, filters, page, sort]);
+  }, [reportType, filters, page, sort, requestConfig]);
 
   useEffect(() => {
     loadReport();
@@ -210,7 +227,7 @@ export default function CoordinatorReportsPage() {
   };
 
   const filterConfig = useMemo(() => getFilterConfig(reportType), [reportType]);
-  const activeTab = REPORT_TABS.find((t) => t.key === reportType) || REPORT_TABS[0];
+  const activeTab = tabs.find((t) => t.key === reportType) || tabs[0];
 
   const renderSummaryCards = () => {
     if (!reportData) {
@@ -442,20 +459,25 @@ export default function CoordinatorReportsPage() {
   };
 
   return (
-    <div data-testid="coordinator-reports-page">
+    <div data-testid={reportScope === 'ADMIN' ? 'admin-reports-page' : 'coordinator-reports-page'}>
       <ReportHeader
-        title={`Reports & Analytics — ${activeTab.label}`}
-        subtitle="Verified humanitarian outcomes, delivery performance, resource utilization, and SDG-aligned indicators."
+        title={`${headingPrefix} — ${activeTab.label}`}
+        subtitle={
+          reportScope === 'ADMIN'
+            ? 'System-wide operational oversight, verified humanitarian outcomes, and partner impact reports.'
+            : 'Service-area humanitarian outcomes, delivery performance, resource utilization, and SDG-aligned indicators.'
+        }
         dateBasis={reportData?.appliedFilters?.dateBasis || reportData?.dateBasisSummary}
         generatedAt={reportData?.generatedAt}
         appliedFilters={reportData?.appliedFilters || filters}
         exportType={reportType === 'overview' ? null : reportType}
+        exportConfig={requestConfig}
         exportDisabled={loading || !reportData}
       />
 
       {/* Report Tabs */}
       <ul className="nav nav-pills flex-wrap gap-1 mb-4">
-        {REPORT_TABS.map((tab) => (
+        {tabs.map((tab) => (
           <li className="nav-item" key={tab.key}>
             <NavLink
               to={tab.path}

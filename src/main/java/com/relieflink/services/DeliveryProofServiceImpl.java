@@ -45,6 +45,7 @@ import com.relieflink.exceptions.UnsupportedMediaTypeException;
 import com.relieflink.models.AidNeed;
 import com.relieflink.models.Allocation;
 import com.relieflink.models.AllocationStatus;
+import com.relieflink.models.CoordinatorAreaSupport;
 import com.relieflink.models.DeliveryProof;
 import com.relieflink.models.DeliveryVerificationStatus;
 import com.relieflink.models.DispatchStatus;
@@ -232,7 +233,7 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 			description
 		);
 		notificationService.notifyUsers(
-			recipientService.getAllCoordinators(),
+			recipientService.getCoordinatorsForArea(task.getAllocation().getNeed().getArea()),
 			NotificationType.DELIVERY_AWAITING_VERIFICATION,
 			NotificationSeverity.WARNING,
 			resubmission ? "Delivery evidence resubmitted" : "Delivery evidence submitted",
@@ -313,7 +314,7 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 				+ ") requested manual coordinator review for Dispatch #" + taskId + ". Reason: " + reason
 		);
 		notificationService.notifyUsers(
-			recipientService.getAllCoordinators(),
+			recipientService.getCoordinatorsForArea(task.getAllocation().getNeed().getArea()),
 			NotificationType.DELIVERY_AWAITING_VERIFICATION,
 			NotificationSeverity.WARNING,
 			"Coordinator verification requested",
@@ -330,6 +331,7 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 	@Override
 	@Transactional(readOnly = true)
 	public PagedResponse<DispatchResponse> getCoordinatorDeliveries(
+			String coordinatorEmail,
 			boolean pendingOnly,
 			String search,
 			DeliveryVerificationStatus verificationStatus,
@@ -346,8 +348,14 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 			int page,
 			int size,
 			String sort) {
+		User coordinator = loadUser(coordinatorEmail, Role.COORDINATOR, "Only coordinators can view deliveries.");
 		validatePagination(page, size, deliveredFrom, deliveredTo);
 		validateDates(verifiedFrom, verifiedTo);
+
+		List<String> assignedAreaKeys = CoordinatorAreaSupport.normalizedAreaKeys(coordinator);
+		if (assignedAreaKeys.isEmpty()) {
+			return new PagedResponse<>(List.of(), page, size, 0L, 0, true, true);
+		}
 
 		Sort sortOrder = parseDeliverySort(sort, pendingOnly);
 		Pageable pageable = PageRequest.of(page, size, sortOrder);
@@ -358,6 +366,7 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 
 		LocalDateTime now = LocalDateTime.now();
 		Specification<DispatchTask> spec = buildDeliverySpecification(
+			assignedAreaKeys,
 			pendingOnly,
 			search,
 			verificationStatus,
@@ -387,6 +396,20 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 			resultPage.isFirst(),
 			resultPage.isLast()
 		);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public DeliveryDetailsDTO getCoordinatorDeliveryDetails(String coordinatorEmail, Long dispatchId) {
+		User coordinator = loadUser(coordinatorEmail, Role.COORDINATOR, "Only coordinators can view delivery details.");
+		DispatchTask task = dispatchTaskRepo.findDetailsById(dispatchId)
+			.orElseThrow(() -> new ResourceNotFoundException("Dispatch task not found with id: " + dispatchId));
+		CoordinatorAreaSupport.requireAreaAccess(
+			coordinator,
+			task.getAllocation().getNeed().getArea(),
+			"view delivery details"
+		);
+		return buildDeliveryDetailsDTO(task, false);
 	}
 
 	@Override
@@ -423,6 +446,7 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 
 		AidNeed need = aidNeedRepo.findByIdForUpdate(taskRef.getAllocation().getNeed().getId())
 			.orElseThrow(() -> new ResourceNotFoundException("Community need not found."));
+		CoordinatorAreaSupport.requireAreaAccess(coordinator, need.getArea(), "confirm deliveries");
 		ResourceOffer offer = resourceOfferRepo.findByIdForUpdate(taskRef.getAllocation().getOffer().getId())
 			.orElseThrow(() -> new ResourceNotFoundException("Resource offer not found."));
 		Allocation allocation = allocationRepo.findByIdForUpdate(taskRef.getAllocation().getId())
@@ -494,8 +518,9 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 		DispatchTask taskRef = dispatchTaskRepo.findDetailsById(dispatchId)
 			.orElseThrow(() -> new ResourceNotFoundException("Dispatch task not found with id: " + dispatchId));
 
-		aidNeedRepo.findByIdForUpdate(taskRef.getAllocation().getNeed().getId())
+		AidNeed rejectNeed = aidNeedRepo.findByIdForUpdate(taskRef.getAllocation().getNeed().getId())
 			.orElseThrow(() -> new ResourceNotFoundException("Community need not found."));
+		CoordinatorAreaSupport.requireAreaAccess(coordinator, rejectNeed.getArea(), "reject delivery evidence");
 		resourceOfferRepo.findByIdForUpdate(taskRef.getAllocation().getOffer().getId())
 			.orElseThrow(() -> new ResourceNotFoundException("Resource offer not found."));
 		allocationRepo.findByIdForUpdate(taskRef.getAllocation().getId())
@@ -624,6 +649,13 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 
 		if (!isCoordinator && !isOwningVolunteer) {
 			throw new AccessDeniedException("You do not have permission to access this delivery evidence file.");
+		}
+		if (isCoordinator) {
+			CoordinatorAreaSupport.requireAreaAccess(
+				requester,
+				task.getAllocation().getNeed().getArea(),
+				"download delivery evidence files"
+			);
 		}
 
 		DeliveryProof proof = task.getDeliveryProof();
@@ -861,6 +893,7 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 	}
 
 	private Specification<DispatchTask> buildDeliverySpecification(
+			List<String> assignedAreaKeys,
 			boolean pendingOnly,
 			String search,
 			DeliveryVerificationStatus verificationStatus,
@@ -882,6 +915,8 @@ public class DeliveryProofServiceImpl implements DeliveryProofService {
 			Join<ResourceOffer, PartnerOrganization> partnerJoin = offerJoin.join("partner");
 			Join<DispatchTask, User> volunteerJoin = root.join("volunteer", JoinType.LEFT);
 			Join<DispatchTask, DeliveryProof> proofJoin = root.join("deliveryProof", JoinType.LEFT);
+
+			predicates.add(cb.lower(cb.trim(needJoin.get("area"))).in(assignedAreaKeys));
 
 			if (pendingOnly) {
 				predicates.add(cb.or(

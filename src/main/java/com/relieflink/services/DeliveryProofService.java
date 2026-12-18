@@ -34,6 +34,7 @@ public interface DeliveryProofService {
 	);
 
 	PagedResponse<DispatchResponse> getCoordinatorDeliveries(
+		String coordinatorEmail,
 		boolean pendingOnly,
 		String search,
 		DeliveryVerificationStatus verificationStatus,
@@ -53,6 +54,8 @@ public interface DeliveryProofService {
 	);
 
 	DeliveryDetailsDTO getCoordinatorDeliveryDetails(Long dispatchId);
+
+	DeliveryDetailsDTO getCoordinatorDeliveryDetails(String coordinatorEmail, Long dispatchId);
 
 	DeliveryDetailsDTO getVolunteerDeliveryDetails(Long dispatchId, String volunteerEmail);
 

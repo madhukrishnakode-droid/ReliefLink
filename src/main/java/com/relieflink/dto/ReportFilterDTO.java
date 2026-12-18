@@ -1,6 +1,9 @@
 package com.relieflink.dto;
 
 import java.time.LocalDateTime;
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -29,4 +32,7 @@ public class ReportFilterDTO {
 	private String unit;
 	private String mode;
 	private String dateBasis;
+
+	@JsonIgnore
+	private List<String> scopedAreaKeys;
 }

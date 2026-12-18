@@ -3,12 +3,25 @@ export const APP_NAME = 'ReliefLink';
 export const TOKEN_STORAGE_KEY = 'relieflink_token';
 
 export const ROLES = {
+  ADMIN: 'ADMIN',
   COORDINATOR: 'COORDINATOR',
   PARTNER: 'PARTNER',
   VOLUNTEER: 'VOLUNTEER'
 };
 
+export const ROLE_LABELS = {
+  [ROLES.ADMIN]: 'Administrator',
+  [ROLES.COORDINATOR]: 'Field Coordinator',
+  [ROLES.PARTNER]: 'Partner Organization',
+  [ROLES.VOLUNTEER]: 'Volunteer'
+};
+
+export function getRoleLabel(role) {
+  return ROLE_LABELS[role] || role || 'User';
+}
+
 export const ROLE_DASHBOARD_PATHS = {
+  [ROLES.ADMIN]: '/admin/dashboard',
   [ROLES.COORDINATOR]: '/coordinator/dashboard',
   [ROLES.PARTNER]: '/partner/dashboard',
   [ROLES.VOLUNTEER]: '/volunteer/dashboard'

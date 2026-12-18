@@ -14,6 +14,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,14 +28,18 @@ import com.relieflink.exceptions.ResourceNotFoundException;
 import com.relieflink.models.AidNeed;
 import com.relieflink.models.Allocation;
 import com.relieflink.models.AllocationStatus;
+import com.relieflink.models.CoordinatorAreaSupport;
 import com.relieflink.models.NeedStatus;
 import com.relieflink.models.OfferStatus;
 import com.relieflink.models.PartnerOrganization;
 import com.relieflink.models.ResourceOffer;
+import com.relieflink.models.Role;
 import com.relieflink.models.UrgencyLevel;
+import com.relieflink.models.User;
 import com.relieflink.models.VerificationStatus;
 import com.relieflink.repos.AidNeedRepo;
 import com.relieflink.repos.ResourceOfferRepo;
+import com.relieflink.repos.UserRepo;
 
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;
@@ -60,9 +65,13 @@ public class ResourceMatchingServiceImpl implements ResourceMatchingService {
 	@Autowired
 	private QuantityAccountingService quantityAccountingService;
 
+	@Autowired
+	private UserRepo userRepo;
+
 	@Override
 	@Transactional(readOnly = true)
 	public PagedResponse<MatchingNeedDTO> getEligibleNeeds(
+			String coordinatorEmail,
 			String search,
 			String category,
 			String area,
@@ -71,7 +80,13 @@ public class ResourceMatchingServiceImpl implements ResourceMatchingService {
 			int page,
 			int size,
 			String sort) {
+		User coordinator = loadCoordinator(coordinatorEmail);
 		validatePagination(page, size);
+
+		List<String> assignedAreaKeys = CoordinatorAreaSupport.normalizedAreaKeys(coordinator);
+		if (assignedAreaKeys.isEmpty()) {
+			return new PagedResponse<>(List.of(), page, size, 0L, 0, true, true);
+		}
 
 		String normalizedCategory = (category != null && !category.isBlank())
 			? NeedValidationSupport.validateCategory(category)
@@ -87,6 +102,7 @@ public class ResourceMatchingServiceImpl implements ResourceMatchingService {
 
 		LocalDateTime now = LocalDateTime.now();
 		Specification<AidNeed> spec = buildEligibleNeedsSpecification(
+			assignedAreaKeys,
 			search,
 			normalizedCategory,
 			area,
@@ -115,16 +131,19 @@ public class ResourceMatchingServiceImpl implements ResourceMatchingService {
 	@Override
 	@Transactional(readOnly = true)
 	public PagedResponse<MatchingOfferDTO> getMatchingOffersForNeed(
+			String coordinatorEmail,
 			Long needId,
 			String search,
 			String area,
 			boolean sameAreaOnly,
 			int page,
 			int size) {
+		User coordinator = loadCoordinator(coordinatorEmail);
 		validatePagination(page, size);
 
 		AidNeed need = aidNeedRepo.findDetailsById(needId)
 			.orElseThrow(() -> new ResourceNotFoundException("Community need not found with id: " + needId));
+		CoordinatorAreaSupport.requireAreaAccess(coordinator, need.getArea(), "match offers for this community need");
 
 		LocalDateTime now = LocalDateTime.now();
 		QuantitySummaryDTO needSummary = validateNeedEligible(need, now);
@@ -254,7 +273,18 @@ public class ResourceMatchingServiceImpl implements ResourceMatchingService {
 		);
 	}
 
+	private User loadCoordinator(String email) {
+		String normalized = NeedValidationSupport.normalizeEmail(email);
+		User user = userRepo.findByEmail(normalized)
+			.orElseThrow(() -> new ResourceNotFoundException("Authenticated coordinator user not found."));
+		if (user.getRole() != Role.COORDINATOR) {
+			throw new AccessDeniedException("Only field coordinators can access resource matching.");
+		}
+		return user;
+	}
+
 	private Specification<AidNeed> buildEligibleNeedsSpecification(
+			List<String> assignedAreaKeys,
 			String search,
 			String category,
 			String area,
@@ -265,6 +295,7 @@ public class ResourceMatchingServiceImpl implements ResourceMatchingService {
 		return (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
 
+			predicates.add(cb.lower(cb.trim(root.get("area"))).in(assignedAreaKeys));
 			predicates.add(root.get("status").in(List.of(NeedStatus.OPEN, NeedStatus.PARTIALLY_FULFILLED)));
 			predicates.add(cb.greaterThan(root.get("validUntil"), now));
 

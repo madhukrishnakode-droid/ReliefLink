@@ -3,7 +3,17 @@ import { useAuth } from '../hooks/useAuth';
 import { getDashboardPathForRole } from '../utils/constants';
 
 export default function NotFoundPage() {
-  const { isAuthenticated, role } = useAuth();
+  const { isAuthenticated, role, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="d-flex justify-content-center py-5">
+        <div className="spinner-border text-primary" role="status">
+          <span className="visually-hidden">Loading page...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="row justify-content-center">

@@ -166,13 +166,14 @@ describe('ReliefLink Notifications and Audit History Frontend', () => {
     });
   });
 
-  it('blocks non-coordinators from /coordinator/audit and supports coordinator audit filtering, inspection, and CSV export', async () => {
-    localStorage.setItem(TOKEN_STORAGE_KEY, 'partner-jwt');
+  it('blocks non-admins from /admin/audit and supports admin audit filtering, inspection, and CSV export', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'coord-jwt');
     authApi.getCurrentUser.mockResolvedValue({
       id: 4,
-      name: 'Partner Rep',
-      email: 'partner@relieflink.org',
-      role: 'PARTNER'
+      name: 'Coordinator Rep',
+      email: 'coord@relieflink.org',
+      role: 'COORDINATOR',
+      assignedAreas: ['Central Hub']
     });
     notificationApi.getNotificationSummary.mockResolvedValue({
       unreadCount: 0,
@@ -180,19 +181,19 @@ describe('ReliefLink Notifications and Audit History Frontend', () => {
       latestNotifications: []
     });
 
-    const firstRender = renderApp(['/coordinator/audit']);
+    const firstRender = renderApp(['/admin/audit']);
     await waitFor(() => {
       expect(screen.getByText(/access denied/i)).toBeInTheDocument();
     });
     expect(auditApi.getAuditEvents).not.toHaveBeenCalled();
     firstRender.unmount();
 
-    localStorage.setItem(TOKEN_STORAGE_KEY, 'coord-jwt');
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'admin-jwt');
     authApi.getCurrentUser.mockResolvedValue({
       id: 1,
-      name: 'Coordinator One',
-      email: 'coord@relieflink.org',
-      role: 'COORDINATOR'
+      name: 'Platform Admin',
+      email: 'admin@relieflink.org',
+      role: 'ADMIN'
     });
     auditApi.getAuditEvents.mockResolvedValue({
       content: [
@@ -232,10 +233,11 @@ describe('ReliefLink Notifications and Audit History Frontend', () => {
     });
     auditApi.exportAuditCsv.mockResolvedValue('relieflink-audit-history-2026-12-18.csv');
 
-    renderApp(['/coordinator/audit']);
+    renderApp(['/admin/audit']);
 
     expect(await screen.findByText('SYSTEM_AUTO_EXPIRY: Need #42 expired.')).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole('button', { name: /more filters/i }));
     fireEvent.change(screen.getByLabelText('Source'), { target: { value: 'SYSTEM' } });
     await waitFor(() => {
       expect(auditApi.getAuditEvents).toHaveBeenLastCalledWith(

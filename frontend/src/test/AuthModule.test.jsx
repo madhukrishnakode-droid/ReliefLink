@@ -88,10 +88,10 @@ describe('ReliefLink Authentication & Authorization Frontend', () => {
   });
 
   it('logs in and redirects based on role (COORDINATOR, PARTNER, VOLUNTEER)', async () => {
-    for (const [role, email] of [
-      ['COORDINATOR', 'coord@relieflink.org'],
-      ['PARTNER', 'partner@relieflink.org'],
-      ['VOLUNTEER', 'volunteer@relieflink.org']
+    for (const [role, email, expectedLabel] of [
+      ['COORDINATOR', 'coord@relieflink.org', 'Field Coordinator'],
+      ['PARTNER', 'partner@relieflink.org', 'Partner Organization'],
+      ['VOLUNTEER', 'volunteer@relieflink.org', 'Volunteer']
     ]) {
       localStorage.clear();
       authApi.loginUser.mockResolvedValue({
@@ -117,7 +117,7 @@ describe('ReliefLink Authentication & Authorization Frontend', () => {
       fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
 
       expect(await screen.findByText(/welcome to relieflink/i)).toBeInTheDocument();
-      expect(screen.getAllByText(role).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(expectedLabel).length).toBeGreaterThan(0);
       expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBe(`jwt-${role}`);
       unmount();
     }
@@ -184,7 +184,7 @@ describe('ReliefLink Authentication & Authorization Frontend', () => {
     renderWithRouter(['/partner/dashboard']);
     expect(await screen.findByText(/welcome to relieflink/i)).toBeInTheDocument();
 
-    const logoutButtons = screen.getAllByRole('button', { name: /logout/i });
+    const logoutButtons = screen.getAllByRole('button', { name: /^logout$/i });
     fireEvent.click(logoutButtons[0]);
 
     expect(await screen.findByText(/sign in to your coordination account/i)).toBeInTheDocument();

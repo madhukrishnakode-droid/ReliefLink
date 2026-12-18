@@ -35,6 +35,7 @@ import com.relieflink.exceptions.ResourceNotFoundException;
 import com.relieflink.models.AidNeed;
 import com.relieflink.models.Allocation;
 import com.relieflink.models.AllocationStatus;
+import com.relieflink.models.CoordinatorAreaSupport;
 import com.relieflink.models.DispatchStatus;
 import com.relieflink.models.DispatchTask;
 import com.relieflink.models.NeedStatus;
@@ -97,6 +98,7 @@ public class DispatchServiceImpl implements DispatchService {
 	@Override
 	@Transactional(readOnly = true)
 	public PagedResponse<EligibleAllocationDTO> getEligibleAllocationsForDispatch(
+			String coordinatorEmail,
 			String search,
 			String category,
 			UrgencyLevel urgency,
@@ -104,7 +106,12 @@ public class DispatchServiceImpl implements DispatchService {
 			int page,
 			int size,
 			String sort) {
+		User coordinator = loadCoordinator(coordinatorEmail);
 		validatePagination(page, size, null, null);
+		List<String> assignedAreaKeys = CoordinatorAreaSupport.normalizedAreaKeys(coordinator);
+		if (assignedAreaKeys.isEmpty()) {
+			return new PagedResponse<>(List.of(), page, size, 0L, 0, true, true);
+		}
 		Sort sortOrder = parseAllocationSort(sort);
 		Pageable pageable = PageRequest.of(page, size, sortOrder);
 
@@ -114,6 +121,7 @@ public class DispatchServiceImpl implements DispatchService {
 
 		LocalDateTime now = LocalDateTime.now();
 		Specification<Allocation> spec = buildEligibleAllocationSpecification(
+			assignedAreaKeys,
 			search,
 			normalizedCategory,
 			urgency,
@@ -157,8 +165,9 @@ public class DispatchServiceImpl implements DispatchService {
 			));
 
 		// Deterministic lock order matching Module 6: AidNeed -> ResourceOffer -> Allocation -> Volunteer User
-		aidNeedRepo.findByIdForUpdate(allocationRef.getNeed().getId())
+		AidNeed need = aidNeedRepo.findByIdForUpdate(allocationRef.getNeed().getId())
 			.orElseThrow(() -> new ResourceNotFoundException("Community need not found."));
+		CoordinatorAreaSupport.requireAreaAccess(coordinator, need.getArea(), "create dispatch tasks in this area");
 		resourceOfferRepo.findByIdForUpdate(allocationRef.getOffer().getId())
 			.orElseThrow(() -> new ResourceNotFoundException("Resource offer not found."));
 		Allocation allocation = allocationRepo.findByIdForUpdate(request.getAllocationId())
@@ -283,6 +292,7 @@ public class DispatchServiceImpl implements DispatchService {
 	@Override
 	@Transactional(readOnly = true)
 	public PagedResponse<DispatchResponse> getCoordinatorDispatches(
+			String coordinatorEmail,
 			String search,
 			Long volunteerId,
 			Long partnerId,
@@ -295,7 +305,12 @@ public class DispatchServiceImpl implements DispatchService {
 			int page,
 			int size,
 			String sort) {
+		User coordinator = loadCoordinator(coordinatorEmail);
 		validatePagination(page, size, from, to);
+		List<String> assignedAreaKeys = CoordinatorAreaSupport.normalizedAreaKeys(coordinator);
+		if (assignedAreaKeys.isEmpty()) {
+			return new PagedResponse<>(List.of(), page, size, 0L, 0, true, true);
+		}
 		Sort sortOrder = parseDispatchSort(sort);
 		Pageable pageable = PageRequest.of(page, size, sortOrder);
 
@@ -305,6 +320,7 @@ public class DispatchServiceImpl implements DispatchService {
 
 		LocalDateTime now = LocalDateTime.now();
 		Specification<DispatchTask> spec = buildDispatchSpecification(
+			assignedAreaKeys,
 			search,
 			volunteerId,
 			partnerId,
@@ -335,9 +351,15 @@ public class DispatchServiceImpl implements DispatchService {
 
 	@Override
 	@Transactional(readOnly = true)
-	public DispatchDetailsDTO getCoordinatorDispatchById(Long id) {
+	public DispatchDetailsDTO getCoordinatorDispatchById(String coordinatorEmail, Long id) {
+		User coordinator = loadCoordinator(coordinatorEmail);
 		DispatchTask task = dispatchTaskRepo.findDetailsById(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Dispatch task not found with id: " + id));
+		CoordinatorAreaSupport.requireAreaAccess(
+			coordinator,
+			task.getAllocation().getNeed().getArea(),
+			"view dispatch task details"
+		);
 		List<AuditEventDTO> history = auditService.getEntityHistory(DispatchSupport.ENTITY_TYPE_DISPATCH, id);
 		return DispatchSupport.toDetailsDTO(task, history, false, LocalDateTime.now());
 	}
@@ -365,6 +387,11 @@ public class DispatchServiceImpl implements DispatchService {
 			.orElseThrow(() -> new ResourceNotFoundException("Dispatch task not found with id: " + id));
 
 		Allocation allocation = lockAllocationAndParents(taskRef.getAllocation().getId());
+		CoordinatorAreaSupport.requireAreaAccess(
+			coordinator,
+			allocation.getNeed().getArea(),
+			"reassign dispatch tasks"
+		);
 		DispatchTask task = dispatchTaskRepo.findByIdForUpdate(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Dispatch task not found with id: " + id));
 
@@ -476,6 +503,11 @@ public class DispatchServiceImpl implements DispatchService {
 			.orElseThrow(() -> new ResourceNotFoundException("Dispatch task not found with id: " + id));
 
 		Allocation allocation = lockAllocationAndParents(taskRef.getAllocation().getId());
+		CoordinatorAreaSupport.requireAreaAccess(
+			coordinator,
+			allocation.getNeed().getArea(),
+			"reschedule dispatch tasks"
+		);
 		DispatchTask task = dispatchTaskRepo.findByIdForUpdate(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Dispatch task not found with id: " + id));
 
@@ -581,6 +613,11 @@ public class DispatchServiceImpl implements DispatchService {
 			.orElseThrow(() -> new ResourceNotFoundException("Dispatch task not found with id: " + id));
 
 		Allocation allocation = lockAllocationAndParents(taskRef.getAllocation().getId());
+		CoordinatorAreaSupport.requireAreaAccess(
+			coordinator,
+			allocation.getNeed().getArea(),
+			"cancel dispatch tasks"
+		);
 		DispatchTask task = dispatchTaskRepo.findByIdForUpdate(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Dispatch task not found with id: " + id));
 
@@ -669,6 +706,11 @@ public class DispatchServiceImpl implements DispatchService {
 			.orElseThrow(() -> new ResourceNotFoundException("Dispatch task not found with id: " + id));
 
 		Allocation allocation = lockAllocationAndParents(taskRef.getAllocation().getId());
+		CoordinatorAreaSupport.requireAreaAccess(
+			coordinator,
+			allocation.getNeed().getArea(),
+			"replan dispatch tasks"
+		);
 		DispatchTask task = dispatchTaskRepo.findByIdForUpdate(id)
 			.orElseThrow(() -> new ResourceNotFoundException("Dispatch task not found with id: " + id));
 		User volunteer = lockAndValidateVolunteer(request.getVolunteerId());
@@ -793,6 +835,11 @@ public class DispatchServiceImpl implements DispatchService {
 				"User #" + volunteerId + " does not have the VOLUNTEER role and cannot receive dispatch tasks."
 			);
 		}
+		if (!volunteer.isActive()) {
+			throw new ConflictException(
+				"Volunteer user #" + volunteerId + " is deactivated and cannot receive dispatch tasks."
+			);
+		}
 		return volunteer;
 	}
 
@@ -820,6 +867,7 @@ public class DispatchServiceImpl implements DispatchService {
 	}
 
 	private Specification<Allocation> buildEligibleAllocationSpecification(
+			List<String> assignedAreaKeys,
 			String search,
 			String category,
 			UrgencyLevel urgency,
@@ -831,6 +879,8 @@ public class DispatchServiceImpl implements DispatchService {
 			Join<Allocation, ResourceOffer> offerJoin = root.join("offer");
 			Join<ResourceOffer, PartnerOrganization> partnerJoin = offerJoin.join("partner");
 			Join<Allocation, DispatchTask> dispatchJoin = root.join("dispatchTask", JoinType.LEFT);
+
+			predicates.add(cb.lower(cb.trim(needJoin.get("area"))).in(assignedAreaKeys));
 
 			predicates.add(cb.equal(root.get("status"), AllocationStatus.RESERVED));
 			predicates.add(cb.greaterThan(root.get("allocatedQty"), BigDecimal.ZERO));
@@ -882,6 +932,7 @@ public class DispatchServiceImpl implements DispatchService {
 	}
 
 	private Specification<DispatchTask> buildDispatchSpecification(
+			List<String> assignedAreaKeys,
 			String search,
 			Long volunteerId,
 			Long partnerId,
@@ -899,6 +950,8 @@ public class DispatchServiceImpl implements DispatchService {
 			Join<Allocation, ResourceOffer> offerJoin = allocJoin.join("offer");
 			Join<ResourceOffer, PartnerOrganization> partnerJoin = offerJoin.join("partner");
 			Join<DispatchTask, User> volunteerJoin = root.join("volunteer", JoinType.LEFT);
+
+			predicates.add(cb.lower(cb.trim(needJoin.get("area"))).in(assignedAreaKeys));
 
 			if (search != null && !search.isBlank()) {
 				String trimmed = search.trim();

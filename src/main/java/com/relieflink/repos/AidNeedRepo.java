@@ -77,4 +77,8 @@ public interface AidNeedRepo extends JpaRepository<AidNeed, Long>, JpaSpecificat
 		@Param("cutoff") LocalDateTime cutoff,
 		Pageable pageable
 	);
+
+	long countByCreatedById(Long createdById);
+
+	long countByCreatedByIdAndStatusIn(Long createdById, Collection<NeedStatus> statuses);
 }

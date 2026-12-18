@@ -45,7 +45,6 @@ public class NeedExpiryServiceImpl implements NeedExpiryService {
 	public int expireOverdueNeeds() {
 		LocalDateTime now = LocalDateTime.now();
 		List<AidNeed> overdueNeeds = aidNeedRepo.findByStatusInAndValidUntilBefore(EXPIRABLE_STATUSES, now);
-		List<User> coordinators = overdueNeeds.isEmpty() ? List.of() : recipientService.getAllCoordinators();
 
 		int expiredCount = 0;
 		for (AidNeed need : overdueNeeds) {
@@ -65,7 +64,7 @@ public class NeedExpiryServiceImpl implements NeedExpiryService {
 					+ " to EXPIRED after validity deadline " + need.getValidUntil() + "."
 			);
 			notificationService.notifyUsers(
-				coordinators,
+				recipientService.getCoordinatorsForArea(need.getArea()),
 				NotificationType.NEED_EXPIRED,
 				NotificationSeverity.WARNING,
 				"Community need expired",

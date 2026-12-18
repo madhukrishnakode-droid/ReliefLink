@@ -18,7 +18,7 @@ function parseFilename(contentDisposition) {
 }
 
 export async function getAuditEvents(params = {}, config = {}) {
-  const response = await axiosInstance.get('/api/coordinator/audit', {
+  const response = await axiosInstance.get('/api/admin/audit', {
     ...config,
     params: cleanParams(params)
   });
@@ -26,12 +26,12 @@ export async function getAuditEvents(params = {}, config = {}) {
 }
 
 export async function getAuditEventById(id) {
-  const response = await axiosInstance.get(`/api/coordinator/audit/${id}`);
+  const response = await axiosInstance.get(`/api/admin/audit/${id}`);
   return response.data;
 }
 
 export async function exportAuditCsv(params = {}) {
-  const response = await axiosInstance.get('/api/coordinator/audit/export', {
+  const response = await axiosInstance.get('/api/admin/audit/export', {
     params: cleanParams(params),
     responseType: 'blob'
   });

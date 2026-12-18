@@ -8,6 +8,7 @@ export default function ReportHeader({
   generatedAt,
   appliedFilters,
   exportType,
+  exportConfig,
   exportDisabled = false,
   children
 }) {
@@ -66,6 +67,7 @@ export default function ReportHeader({
               <ExportCSVButton
                 reportType={exportType}
                 filters={appliedFilters}
+                exportConfig={exportConfig}
                 disabled={exportDisabled}
               />
             ) : null}

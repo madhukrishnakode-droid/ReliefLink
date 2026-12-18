@@ -3,6 +3,7 @@ package com.relieflink.controllers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,6 +26,7 @@ public class ResourceMatchingController {
 
 	@GetMapping("/needs")
 	public ResponseEntity<PagedResponse<MatchingNeedDTO>> getEligibleNeeds(
+			Authentication authentication,
 			@RequestParam(required = false) String search,
 			@RequestParam(required = false) String category,
 			@RequestParam(required = false) String area,
@@ -34,20 +36,25 @@ public class ResourceMatchingController {
 			@RequestParam(defaultValue = "10") int size,
 			@RequestParam(defaultValue = "priority") String sort) {
 		return ResponseEntity.ok(
-			resourceMatchingService.getEligibleNeeds(search, category, area, urgency, unit, page, size, sort)
+			resourceMatchingService.getEligibleNeeds(
+				authentication.getName(), search, category, area, urgency, unit, page, size, sort
+			)
 		);
 	}
 
 	@GetMapping("/needs/{needId}/offers")
 	public ResponseEntity<PagedResponse<MatchingOfferDTO>> getMatchingOffersForNeed(
 			@PathVariable Long needId,
+			Authentication authentication,
 			@RequestParam(required = false) String search,
 			@RequestParam(required = false) String area,
 			@RequestParam(defaultValue = "false") boolean sameAreaOnly,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "10") int size) {
 		return ResponseEntity.ok(
-			resourceMatchingService.getMatchingOffersForNeed(needId, search, area, sameAreaOnly, page, size)
+			resourceMatchingService.getMatchingOffersForNeed(
+				authentication.getName(), needId, search, area, sameAreaOnly, page, size
+			)
 		);
 	}
 }

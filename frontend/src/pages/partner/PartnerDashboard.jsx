@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bar,
@@ -32,6 +33,7 @@ export default function PartnerDashboard() {
   const { data, loading, refreshing, error, lastUpdated, refresh } = useDashboardPolling(
     getPartnerDashboard
   );
+  const [showSecondaryCards, setShowSecondaryCards] = useState(false);
 
   const offerDistribution = (data?.offerStatusDistribution || []).filter((item) => item.count > 0);
   const contributionBars = (data?.resourceContributionSummaries || []).map((item) => ({
@@ -44,10 +46,14 @@ export default function PartnerDashboard() {
   }));
 
   const isVerified = Boolean(data?.verifiedOrganization);
+  const orgRegistered = Boolean(data?.organizationProfileExists);
+  const hasOffers = (data?.totalOffers ?? 0) > 0;
+  const hasContributions = (data?.verifiedDeliveries ?? 0) > 0 || (data?.activeAllocations ?? 0) > 0;
+
   const quickActions = [
     {
-      label: data?.organizationProfileExists ? 'My Organization' : 'Register Organization',
-      to: data?.organizationProfileExists ? '/partner/organization' : '/partner/organization/register',
+      label: orgRegistered ? 'My Organization' : 'Register Organization',
+      to: orgRegistered ? '/partner/organization' : '/partner/organization/register',
       variant: 'primary'
     },
     {
@@ -55,11 +61,10 @@ export default function PartnerDashboard() {
       to: '/partner/offers/create',
       variant: 'outline-success',
       disabled: !isVerified,
-      disabledReason: 'Your organization must be VERIFIED before publishing offers.'
+      disabledReason: 'Your organization must be VERIFIED by an administrator before publishing offers.'
     },
-    { label: 'My Resource Offers', to: '/partner/offers', variant: 'outline-primary' },
-    { label: 'My Allocations', to: '/partner/allocations', variant: 'outline-primary' },
-    { label: 'My Contributions', to: '/partner/contributions', variant: 'outline-success' }
+    { label: 'Resource Offers', to: '/partner/offers', variant: 'outline-primary' },
+    { label: 'Contribution Tracking', to: '/partner/contributions', variant: 'outline-success' }
   ];
 
   return (
@@ -67,7 +72,7 @@ export default function PartnerDashboard() {
       <DashboardHeader
         title="Partner Organization Dashboard"
         userName={user?.name}
-        roleLabel="PARTNER"
+        roleLabel="Partner Organization"
         badgeNode={
           data?.organizationProfileExists ? (
             <StatusBadge status={data.verificationStatus} />
@@ -84,15 +89,38 @@ export default function PartnerDashboard() {
         <DashboardLoadingSkeleton />
       ) : data ? (
         <>
-          {/* Organization Verification Panel */}
-          <div className="card shadow-sm mb-4">
+          {/* Guided Partner Onboarding & Status Card */}
+          <div className="card shadow-sm mb-4 border-0">
             <div className="card-body p-3 p-md-4">
+              <div className="rl-stepper mb-3">
+                <span className={`rl-step-pill ${orgRegistered ? 'done' : 'current'}`}>
+                  1. Register Organization
+                </span>
+                <span
+                  className={`rl-step-pill ${
+                    isVerified ? 'done' : orgRegistered ? 'current' : ''
+                  }`}
+                >
+                  2. Admin Verification
+                </span>
+                <span
+                  className={`rl-step-pill ${
+                    hasOffers ? 'done' : isVerified ? 'current' : ''
+                  }`}
+                >
+                  3. Publish Resource Offers
+                </span>
+                <span className={`rl-step-pill ${hasContributions ? 'done' : hasOffers ? 'current' : ''}`}>
+                  4. Track Contributions
+                </span>
+              </div>
+
               {!data.organizationProfileExists ? (
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
                   <div>
                     <h2 className="h6 mb-1">Organization Profile Required</h2>
                     <p className="text-muted small mb-0">
-                      Complete your partner organization registration so a field coordinator can verify your account and enable resource offer publishing.
+                      Complete your partner organization registration so an administrator can verify your account and enable resource offer publishing.
                     </p>
                   </div>
                   <Link to="/partner/organization/register" className="btn btn-primary btn-sm">
@@ -112,7 +140,7 @@ export default function PartnerDashboard() {
                     </div>
                     {data.verificationStatus === VERIFICATION_STATUSES.PENDING ? (
                       <p className="text-warning-emphasis small mt-2 mb-0">
-                        Verification pending: Coordinator approval is required before publishing new resource offers.
+                        Verification pending: Administrator approval is required before publishing new resource offers.
                       </p>
                     ) : null}
                     {data.verificationStatus === VERIFICATION_STATUSES.REJECTED ? (
@@ -138,29 +166,19 @@ export default function PartnerDashboard() {
             </div>
           </div>
 
-          {/* Summary Cards */}
-          <div className="row g-3 mb-4">
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
-              <DashboardStatCard
-                title="Total Offers"
-                value={data.totalOffers}
-                subtitle={`Scheduled ${data.scheduledOffers} • Exhausted ${data.exhaustedOffers}`}
-                tone="primary"
-                to="/partner/offers"
-                actionLabel="Manage offers"
-              />
-            </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
+          {/* 4 Focused Primary Summary Cards */}
+          <div className="row g-3 mb-3">
+            <div className="col-12 col-sm-6 col-xl-3">
               <DashboardStatCard
                 title="Available Offers"
                 value={data.availableOffers}
-                subtitle={`Expired ${data.expiredOffers} • Withdrawn ${data.withdrawnOffers}`}
+                subtitle={`Total ${data.totalOffers} • Expired ${data.expiredOffers}`}
                 tone="success"
                 to="/partner/offers?status=AVAILABLE"
-                actionLabel="View available"
+                actionLabel="Manage offers"
               />
             </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
+            <div className="col-12 col-sm-6 col-xl-3">
               <DashboardStatCard
                 title="Active Allocations"
                 value={data.activeAllocations}
@@ -170,37 +188,62 @@ export default function PartnerDashboard() {
                 actionLabel="View allocations"
               />
             </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
+            <div className="col-12 col-sm-6 col-xl-3">
               <DashboardStatCard
-                title="In-Transit Deliveries"
-                value={data.inTransitDeliveries}
-                subtitle={`Dispatched ${data.dispatchedAllocations}`}
-                tone="primary"
+                title="Pending Verification"
+                value={data.pendingDeliveryVerification}
+                subtitle={`In Transit ${data.inTransitDeliveries}`}
+                tone="warning"
                 to="/partner/allocations?status=DISPATCHED"
                 actionLabel="Track transit"
               />
             </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
-              <DashboardStatCard
-                title="Pending Verification"
-                value={data.pendingDeliveryVerification}
-                subtitle="Awaiting recipient acknowledgement or review"
-                tone="warning"
-                to="/partner/allocations?status=DISPATCHED"
-                actionLabel="View pending"
-              />
-            </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
+            <div className="col-12 col-sm-6 col-xl-3">
               <DashboardStatCard
                 title="Verified Deliveries"
                 value={data.verifiedDeliveries}
                 subtitle="Confirmed contributions"
-                tone="success"
+                tone="primary"
                 to="/partner/contributions"
                 actionLabel="My contributions"
               />
             </div>
           </div>
+
+          <div className="d-flex justify-content-end mb-3">
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm"
+              onClick={() => setShowSecondaryCards((prev) => !prev)}
+            >
+              {showSecondaryCards ? 'Hide Additional Offer Details' : 'Show More Offer Details'}
+            </button>
+          </div>
+
+          {showSecondaryCards && (
+            <div className="row g-3 mb-4">
+              <div className="col-12 col-md-6">
+                <DashboardStatCard
+                  title="Total Offers"
+                  value={data.totalOffers}
+                  subtitle={`Scheduled ${data.scheduledOffers} • Exhausted ${data.exhaustedOffers} • Withdrawn ${data.withdrawnOffers}`}
+                  tone="primary"
+                  to="/partner/offers"
+                  actionLabel="All offers"
+                />
+              </div>
+              <div className="col-12 col-md-6">
+                <DashboardStatCard
+                  title="In-Transit Deliveries"
+                  value={data.inTransitDeliveries}
+                  subtitle={`Dispatched ${data.dispatchedAllocations}`}
+                  tone="info"
+                  to="/partner/allocations?status=DISPATCHED"
+                  actionLabel="In-transit tracking"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Visualization Section */}
           <div className="row g-3 mb-4">

@@ -726,6 +726,9 @@ class DispatchAndVolunteerIntegrationTest {
 		user.setEmail(email);
 		user.setPasswordHash(passwordEncoder.encode(rawPassword));
 		user.setRole(role);
+		if (role == Role.COORDINATOR) {
+			user.setAssignedAreaList(List.of("East Ward", "West Sector", "South Depot", "Central Hub"));
+		}
 		return userRepo.save(user);
 	}
 

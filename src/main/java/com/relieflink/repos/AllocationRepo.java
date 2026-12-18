@@ -208,4 +208,12 @@ public interface AllocationRepo extends JpaRepository<Allocation, Long>, JpaSpec
 		+ "LEFT JOIN FETCH dt.deliveryProof dp "
 		+ "ORDER BY a.createdAt DESC, a.id DESC")
 	List<Allocation> findAllWithDetailsForReports();
+
+	long countByCreatedByIdAndStatusIn(Long createdById, Collection<AllocationStatus> statuses);
+
+	@Query("SELECT COUNT(a) FROM Allocation a WHERE a.offer.partner.user.id = :userId AND a.status IN :statuses")
+	long countByOfferPartnerUserIdAndStatusIn(
+		@Param("userId") Long userId,
+		@Param("statuses") Collection<AllocationStatus> statuses
+	);
 }

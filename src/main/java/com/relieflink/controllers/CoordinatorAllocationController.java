@@ -45,6 +45,7 @@ public class CoordinatorAllocationController {
 
 	@GetMapping
 	public ResponseEntity<PagedResponse<AllocationResponse>> getAllocations(
+			Authentication authentication,
 			@RequestParam(required = false) String search,
 			@RequestParam(required = false) AllocationStatus status,
 			@RequestParam(required = false) String category,
@@ -59,14 +60,14 @@ public class CoordinatorAllocationController {
 			@RequestParam(defaultValue = "createdAt,desc") String sort) {
 		return ResponseEntity.ok(
 			allocationService.getCoordinatorAllocations(
-				search, status, category, area, needId, offerId, from, to, activeOnly, page, size, sort
+				authentication.getName(), search, status, category, area, needId, offerId, from, to, activeOnly, page, size, sort
 			)
 		);
 	}
 
 	@GetMapping("/{id}")
-	public ResponseEntity<AllocationDetailsDTO> getAllocationById(@PathVariable Long id) {
-		return ResponseEntity.ok(allocationService.getCoordinatorAllocationById(id));
+	public ResponseEntity<AllocationDetailsDTO> getAllocationById(@PathVariable Long id, Authentication authentication) {
+		return ResponseEntity.ok(allocationService.getCoordinatorAllocationById(authentication.getName(), id));
 	}
 
 	@PatchMapping("/{id}/cancel")

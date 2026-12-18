@@ -211,8 +211,19 @@ class AuthControllerIntegrationTest {
 	}
 
 	@Test
-	void registerInvalidRoleReturnsBadRequestAndCoordinatorReturnsForbidden() throws Exception {
+	void registerInvalidRoleReturnsBadRequestAndAdminOrCoordinatorReturnsForbidden() throws Exception {
 		String invalidRole = objectMapper.writeValueAsString(Map.of(
+			"name", "Invalid Role Attempt",
+			"email", "invalidrole@example.org",
+			"password", "StrongPass123!",
+			"role", "SUPER_ADMIN"
+		));
+		mockMvc.perform(post("/api/auth/register")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(invalidRole))
+			.andExpect(status().isBadRequest());
+
+		String adminAttempt = objectMapper.writeValueAsString(Map.of(
 			"name", "Admin Attempt",
 			"email", "admin@example.org",
 			"password", "StrongPass123!",
@@ -220,8 +231,9 @@ class AuthControllerIntegrationTest {
 		));
 		mockMvc.perform(post("/api/auth/register")
 				.contentType(MediaType.APPLICATION_JSON)
-				.content(invalidRole))
-			.andExpect(status().isBadRequest());
+				.content(adminAttempt))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.status").value(403));
 
 		String coordinatorAttempt = objectMapper.writeValueAsString(Map.of(
 			"name", "Coord Attempt",

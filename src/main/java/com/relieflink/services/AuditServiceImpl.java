@@ -127,13 +127,13 @@ public class AuditServiceImpl implements AuditService {
 	@Override
 	@Transactional
 	public ReportExportService.ExportedCsv exportAuditCsv(
-			String coordinatorEmail,
+			String adminEmail,
 			AuditFilterDTO filter,
 			String sort) {
-		User coordinator = userRepo.findByEmail(DispatchSupport.normalizeEmail(coordinatorEmail))
-			.orElseThrow(() -> new ResourceNotFoundException("Authenticated coordinator not found."));
-		if (coordinator.getRole() != Role.COORDINATOR) {
-			throw new AccessDeniedException("Only field coordinators can export audit history.");
+		User admin = userRepo.findByEmail(DispatchSupport.normalizeEmail(adminEmail))
+			.orElseThrow(() -> new ResourceNotFoundException("Authenticated administrator not found."));
+		if (admin.getRole() != Role.ADMIN) {
+			throw new AccessDeniedException("Only administrators can export centralized audit history.");
 		}
 
 		ReportValidationSupport.SortSpec sortSpec = ReportValidationSupport.parseSort(
@@ -186,11 +186,11 @@ public class AuditServiceImpl implements AuditService {
 		}
 
 		recordEvent(
-			coordinator,
+			admin,
 			"AuditHistory",
 			0L,
 			"AUDIT_EXPORTED",
-			"Coordinator exported " + rows.size() + " audit event(s) to CSV."
+			"Administrator exported " + rows.size() + " audit event(s) to CSV."
 		);
 
 		String filename = "relieflink-audit-history-" + LocalDate.now(clock).format(FILE_DATE_FMT) + ".csv";

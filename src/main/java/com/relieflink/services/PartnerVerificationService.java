@@ -21,9 +21,20 @@ public interface PartnerVerificationService {
 
 	PartnerDetailsDTO getOrganizationById(Long id);
 
-	PartnerDetailsDTO approveOrganization(Long id, String coordinatorEmail, PartnerVerificationRequest request);
+	PagedResponse<PartnerDetailsDTO> getVerifiedOrganizations(
+		String search,
+		String type,
+		String area,
+		int page,
+		int size,
+		String sort
+	);
 
-	PartnerDetailsDTO rejectOrganization(Long id, String coordinatorEmail, PartnerRejectionRequest request);
+	PartnerDetailsDTO getVerifiedOrganizationById(Long id);
+
+	PartnerDetailsDTO approveOrganization(Long id, String adminEmail, PartnerVerificationRequest request);
+
+	PartnerDetailsDTO rejectOrganization(Long id, String adminEmail, PartnerRejectionRequest request);
 
 	PartnerOrganization requireVerifiedPartner(String partnerEmail);
 }

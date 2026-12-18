@@ -108,6 +108,7 @@ class ReportsAndAnalyticsIntegrationTest {
 	private User volunteer1;
 	private User volunteer2;
 
+	private String adminToken;
 	private String coordToken;
 	private String partner1Token;
 	private String partner2Token;
@@ -125,12 +126,14 @@ class ReportsAndAnalyticsIntegrationTest {
 		partnerRepo.deleteAllInBatch();
 		userRepo.deleteAllInBatch();
 
+		createUser("Platform Admin", "admin.m10@relieflink.org", "Pass@1234", Role.ADMIN);
 		coordinator = createUser("Field Coordinator", "coord.m10@relieflink.org", "Pass@1234", Role.COORDINATOR);
 		partnerUser1 = createUser("Partner One", "partner1.m10@relieflink.org", "Pass@1234", Role.PARTNER);
 		partnerUser2 = createUser("Partner Two", "partner2.m10@relieflink.org", "Pass@1234", Role.PARTNER);
 		volunteer1 = createUser("Volunteer One", "vol1.m10@relieflink.org", "Pass@1234", Role.VOLUNTEER);
 		volunteer2 = createUser("Volunteer Two", "vol2.m10@relieflink.org", "Pass@1234", Role.VOLUNTEER);
 
+		adminToken = login("admin.m10@relieflink.org", "Pass@1234");
 		coordToken = login("coord.m10@relieflink.org", "Pass@1234");
 		partner1Token = login("partner1.m10@relieflink.org", "Pass@1234");
 		partner2Token = login("partner2.m10@relieflink.org", "Pass@1234");
@@ -238,8 +241,8 @@ class ReportsAndAnalyticsIntegrationTest {
 		saveOffer(org1, "-10+20", "WATER", "25.00", "LITRE", "@evilArea", now.minusHours(1), now.plusDays(3), OfferStatus.AVAILABLE);
 
 		long auditBefore = auditEventRepo.count();
-		MvcResult csvRes = mockMvc.perform(get("/api/reports/resources/export")
-				.header("Authorization", "Bearer " + coordToken))
+		MvcResult csvRes = mockMvc.perform(get("/api/admin/reports/resources/export")
+				.header("Authorization", "Bearer " + adminToken))
 			.andExpect(status().isOk())
 			.andExpect(header().string("X-Content-Type-Options", "nosniff"))
 			.andExpect(header().string("Cache-Control", "no-store"))
@@ -270,8 +273,8 @@ class ReportsAndAnalyticsIntegrationTest {
 		long auditBeforeLimitFail = auditEventRepo.count();
 		try {
 			ReflectionTestUtils.setField(reportExportService, "maxExportRows", 1);
-			mockMvc.perform(get("/api/reports/resources/export")
-					.header("Authorization", "Bearer " + coordToken))
+			mockMvc.perform(get("/api/admin/reports/resources/export")
+					.header("Authorization", "Bearer " + adminToken))
 				.andExpect(status().isPayloadTooLarge());
 		} finally {
 			ReflectionTestUtils.setField(reportExportService, "maxExportRows", 5000);
@@ -295,8 +298,8 @@ class ReportsAndAnalyticsIntegrationTest {
 			.andExpect(status().isCreated())
 			.andReturn();
 		long orgId = objectMapper.readTree(orgRes.getResponse().getContentAsString()).get("id").asLong();
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/approve")
-				.header("Authorization", "Bearer " + coordToken)
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/approve")
+				.header("Authorization", "Bearer " + adminToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"remarks\":\"Verified\"}"))
 			.andExpect(status().isOk());
@@ -590,6 +593,9 @@ class ReportsAndAnalyticsIntegrationTest {
 		user.setEmail(email);
 		user.setPasswordHash(passwordEncoder.encode(rawPassword));
 		user.setRole(role);
+		if (role == Role.COORDINATOR) {
+			user.setAssignedAreaList(List.of("East Coastal Ward", "Central Hub", "East Ward", "North Sector", "West Sector"));
+		}
 		return userRepo.saveAndFlush(user);
 	}
 

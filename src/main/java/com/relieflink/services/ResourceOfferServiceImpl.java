@@ -116,7 +116,7 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 				+ " " + saved.getCategory() + ") for area '" + saved.getArea() + "'."
 		);
 		notificationService.notifyUsers(
-			recipientService.getAllCoordinators(),
+			recipientService.getCoordinatorsForArea(saved.getArea()),
 			NotificationType.OFFER_PUBLISHED,
 			NotificationSeverity.INFO,
 			"New resource offer published",
@@ -338,7 +338,7 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 			"Resource offer '" + saved.getResourceName() + "' withdrawn by partner. Reason: " + reason
 		);
 		notificationService.notifyUsers(
-			recipientService.getAllCoordinators(),
+			recipientService.getCoordinatorsForArea(saved.getArea()),
 			NotificationType.OFFER_WITHDRAWN,
 			NotificationSeverity.INFO,
 			"Resource offer withdrawn",

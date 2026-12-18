@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bar,
@@ -29,10 +30,11 @@ import { useAuth } from '../../hooks/useAuth';
 import { DASHBOARD_STATUS_COLORS, formatDashboardDateTime } from '../../utils/constants';
 
 export default function CoordinatorDashboard() {
-  const { user } = useAuth();
+  const { user, assignedAreas } = useAuth();
   const { data, loading, refreshing, error, lastUpdated, refresh } = useDashboardPolling(
     getCoordinatorDashboard
   );
+  const [showMoreMetrics, setShowMoreMetrics] = useState(false);
 
   const needDistribution = (data?.needStatusDistribution || []).filter((item) => item.count > 0);
   const categoryFulfilmentData = (data?.categoryFulfilment || [])
@@ -47,21 +49,26 @@ export default function CoordinatorDashboard() {
   }));
 
   const quickActions = [
-    { label: 'Create Community Need', to: '/coordinator/needs/create', variant: 'primary' },
-    { label: 'Verify Partner Organizations', to: '/coordinator/partners?status=PENDING', variant: 'outline-primary' },
-    { label: 'View Available Resource Offers', to: '/coordinator/offers', variant: 'outline-primary' },
-    { label: 'Match Resources', to: '/coordinator/matching', variant: 'outline-success' },
-    { label: 'Create Dispatch', to: '/coordinator/dispatch/create', variant: 'outline-primary' },
-    { label: 'Manage Volunteers', to: '/coordinator/volunteers', variant: 'outline-primary' },
+    { label: 'Record Community Need', to: '/coordinator/needs/create', variant: 'primary' },
+    { label: 'Find Resource Matches', to: '/coordinator/matching', variant: 'outline-success' },
+    { label: 'Schedule Distribution Task', to: '/coordinator/dispatch/create', variant: 'outline-primary' },
     { label: 'Verify Deliveries', to: '/coordinator/deliveries', variant: 'outline-success' }
   ];
+
+  const effectiveAreas = data?.assignedAreas || assignedAreas || [];
+  const noAreasAssigned = data?.areasAssigned === false;
 
   return (
     <div data-testid="coordinator-dashboard">
       <DashboardHeader
         title="Coordinator Operations Dashboard"
         userName={user?.name}
-        roleLabel="COORDINATOR"
+        roleLabel="Field Coordinator"
+        badgeNode={
+          effectiveAreas.length > 0 ? (
+            <span className="badge bg-info text-dark">Areas: {effectiveAreas.join(', ')}</span>
+          ) : null
+        }
         lastUpdated={lastUpdated}
         refreshing={refreshing}
         onRefresh={refresh}
@@ -73,9 +80,20 @@ export default function CoordinatorDashboard() {
         <DashboardLoadingSkeleton />
       ) : data ? (
         <>
-          {/* Primary Summary Cards */}
+          {noAreasAssigned && (
+            <div className="alert alert-warning mb-4" role="status">
+              <h2 className="h6 mb-1">No Service Areas Assigned Yet</h2>
+              <p className="small mb-0">
+                Your Field Coordinator account does not have assigned service areas yet. Ask an
+                Administrator to assign service areas before recording community needs, matching
+                resources, or managing distributions.
+              </p>
+            </div>
+          )}
+
+          {/* Primary Operational KPIs */}
           <div className="row g-3 mb-4">
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
+            <div className="col-12 col-sm-6 col-xl-3">
               <DashboardStatCard
                 title="Open Needs"
                 value={data.openNeeds}
@@ -85,27 +103,7 @@ export default function CoordinatorDashboard() {
                 actionLabel="View active needs"
               />
             </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
-              <DashboardStatCard
-                title="Available Offers"
-                value={data.availableOffers}
-                subtitle={`Scheduled ${data.scheduledOffers} • Exhausted ${data.exhaustedOffers}`}
-                tone="success"
-                to="/coordinator/offers"
-                actionLabel="Browse offers"
-              />
-            </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
-              <DashboardStatCard
-                title="Active Allocations"
-                value={data.activeAllocations}
-                subtitle={`Reserved ${data.reservedAllocations} • Dispatched ${data.dispatchedAllocations}`}
-                tone="info"
-                to="/coordinator/allocations?activeOnly=true"
-                actionLabel="View allocations"
-              />
-            </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
+            <div className="col-12 col-sm-6 col-xl-3">
               <DashboardStatCard
                 title="Overdue Tasks"
                 value={data.overdueTasks}
@@ -115,7 +113,7 @@ export default function CoordinatorDashboard() {
                 actionLabel="Review overdue"
               />
             </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
+            <div className="col-12 col-sm-6 col-xl-3">
               <DashboardStatCard
                 title="Pending Verification"
                 value={data.pendingDeliveryVerification}
@@ -125,7 +123,7 @@ export default function CoordinatorDashboard() {
                 actionLabel="Verify deliveries"
               />
             </div>
-            <div className="col-12 col-sm-6 col-lg-4 col-xl-2">
+            <div className="col-12 col-sm-6 col-xl-3">
               <DashboardStatCard
                 title="Fulfilled Needs"
                 value={data.fulfilledNeeds}
@@ -136,6 +134,51 @@ export default function CoordinatorDashboard() {
               />
             </div>
           </div>
+
+          <div className="d-flex justify-content-end mb-3">
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm"
+              onClick={() => setShowMoreMetrics((prev) => !prev)}
+            >
+              {showMoreMetrics ? 'Hide Additional Metrics' : 'Show More Operational Metrics'}
+            </button>
+          </div>
+
+          {showMoreMetrics && (
+            <div className="row g-3 mb-4">
+              <div className="col-12 col-md-4">
+                <DashboardStatCard
+                  title="Available Offers"
+                  value={data.availableOffers}
+                  subtitle={`Scheduled ${data.scheduledOffers} • Exhausted ${data.exhaustedOffers}`}
+                  tone="success"
+                  to="/coordinator/offers"
+                  actionLabel="Browse offers"
+                />
+              </div>
+              <div className="col-12 col-md-4">
+                <DashboardStatCard
+                  title="Active Allocations"
+                  value={data.activeAllocations}
+                  subtitle={`Reserved ${data.reservedAllocations} • Dispatched ${data.dispatchedAllocations}`}
+                  tone="info"
+                  to="/coordinator/allocations?activeOnly=true"
+                  actionLabel="View allocations"
+                />
+              </div>
+              <div className="col-12 col-md-4">
+                <DashboardStatCard
+                  title="Verified Partners"
+                  value={data.verifiedPartners}
+                  subtitle="Eligible partner organizations (read-only)"
+                  tone="secondary"
+                  to="/coordinator/partners"
+                  actionLabel="View partners"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Overall Fulfilment & Partner/Volunteer Summary */}
           <div className="row g-3 mb-4">
@@ -200,15 +243,15 @@ export default function CoordinatorDashboard() {
                   <div className="row g-3">
                     <div className="col-6">
                       <div className="p-2 border rounded bg-light h-100">
-                        <div className="text-muted small">Partner Organizations</div>
+                        <div className="text-muted small">Verified Partner Directory</div>
                         <div className="h5 fw-bold mb-1">
-                          {data.verifiedPartners} Verified / {data.totalPartners} Total
+                          {data.verifiedPartners} Verified Organizations
                         </div>
                         <div className="small text-muted">
-                          Pending: <strong>{data.pendingPartners}</strong> • Rejected: {data.rejectedPartners}
+                          Partner approval is managed by Administrators.
                         </div>
-                        <Link to="/coordinator/partners?status=PENDING" className="small fw-semibold">
-                          Review Pending Partners &rarr;
+                        <Link to="/coordinator/partners" className="small fw-semibold">
+                          View Verified Partners &rarr;
                         </Link>
                       </div>
                     </div>

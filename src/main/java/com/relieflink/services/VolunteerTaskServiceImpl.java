@@ -181,7 +181,7 @@ public class VolunteerTaskServiceImpl implements VolunteerTaskService {
 				+ ") accepted Dispatch #" + saved.getId() + "."
 		);
 		notificationService.notifyUsers(
-			recipientService.getAllCoordinators(),
+			recipientService.getCoordinatorsForArea(saved.getAllocation().getNeed().getArea()),
 			NotificationType.TASK_ACCEPTED,
 			NotificationSeverity.INFO,
 			"Volunteer accepted dispatch task",
@@ -233,7 +233,7 @@ public class VolunteerTaskServiceImpl implements VolunteerTaskService {
 				+ ") declined Dispatch #" + saved.getId() + ". Reason: " + reason
 		);
 		notificationService.notifyUsers(
-			recipientService.getAllCoordinators(),
+			recipientService.getCoordinatorsForArea(saved.getAllocation().getNeed().getArea()),
 			NotificationType.TASK_DECLINED,
 			NotificationSeverity.WARNING,
 			"Volunteer declined dispatch task",

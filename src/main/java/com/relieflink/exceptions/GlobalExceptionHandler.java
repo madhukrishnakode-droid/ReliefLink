@@ -13,6 +13,7 @@ import jakarta.persistence.PessimisticLockException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -86,9 +87,12 @@ public class GlobalExceptionHandler {
 	public ResponseEntity<ApiErrorResponse> handleUnauthorized(
 			AuthenticationException ex,
 			HttpServletRequest request) {
+		String message = ex instanceof DisabledException
+			? "This account has been deactivated. Contact an administrator."
+			: "Authentication is required or credentials are invalid.";
 		return buildErrorResponse(
 			HttpStatus.UNAUTHORIZED,
-			"Authentication is required or credentials are invalid.",
+			message,
 			request.getRequestURI(),
 			null
 		);

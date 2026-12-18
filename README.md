@@ -11,7 +11,8 @@ ReliefLink is a full-stack non-emergency Disaster Resource Coordination platform
 During non-emergency humanitarian recovery, resource coordination frequently breaks down across fragmented spreadsheets: partner contributions lack verification, requests risk double-allocation across teams, unverified physical drop-offs inflate delivery numbers, and coordinators lack category/area visibility.
 
 ReliefLink addresses these gaps through:
-- **Verified Onboarding & Eligibility:** Partner organizations (`PENDING -> VERIFIED | REJECTED`) and community needs (`PENDING -> OPEN | REJECTED`) require coordinator verification before entering matching.
+- **Verified Onboarding & Eligibility:** Partner organizations (`PENDING -> VERIFIED | REJECTED`) require Administrator verification, while community needs (`PENDING -> OPEN | REJECTED`) require Field Coordinator verification before entering area-scoped matching.
+- **Role Separation & Service-Area Scoping:** `ADMIN` governs users, Field Coordinator accounts/areas, partner verification, system-wide reports, and immutable audit history; `COORDINATOR` (*Field Coordinator* in UI) operates strictly within their `assignedAreas`.
 - **Deterministic Matching & Acid-Safe Allocation:** Rule-based matching filters compatible `category`, exact `unit`, active `[availableFrom, availableUntil)` windows, and prioritizes same-area and full coverage under `READ_COMMITTED` + pessimistic row locking (`AidNeed -> ResourceOffer`).
 - **Verified Fulfilment Accounting:** Reporting physical delivery (`DELIVERED`) does **not** credit fulfilment until a 6-digit recipient acknowledgement code (`BCrypt`-hashed, attempt/expiry bounded) or manual coordinator evidence review confirms delivery (`CONFIRMED`, `FULFILLED`).
 - **Operational Visibility:** Live database-driven dashboards, 12 analytical reports with formula-safe CSV exports, role-scoped in-app notifications + scheduled reminders, and immutable coordinator audit history.
@@ -34,14 +35,16 @@ ReliefLink addresses these gaps through:
 | 10 | Reports and Analytics | Completed |
 | 11 | Notifications and Audit History | Completed |
 | 12 | Final Integration and Testing | Completed (with live browser check documented below) |
+| 13 | Admin Role Separation & UI/UX Simplification | Completed (4 roles, area isolation, unified sidebar shell) |
 
 ---
 
-## 3. User Roles (Strictly 3 Roles)
+## 3. User Roles (4 Roles)
 
-1. **`COORDINATOR` (Field Coordinator):** Verifies partner organizations, registers/verifies/cancels needs, matches compatible offers, creates/cancels allocations, assigns/reassigns/reschedules/cancels dispatches, generates acknowledgement codes, reviews delivery proofs, monitors dashboards/reports, and audits system history. Cannot be self-registered publicly.
-2. **`PARTNER` (Partner Organization):** Registers one organization profile, updates/resubmits rejected profiles, publishes/updates/withdraws resource offers once verified, views own allocations, contributions, dashboards, and partner reports.
-3. **`VOLUNTEER` (Volunteer):** Accepts/declines assigned dispatch tasks, confirms pickup, records physical delivery and discrepancies, submits recipient acknowledgement codes or delivery evidence, and tracks personal dashboard/task history.
+1. **`ADMIN` (Administrator):** Governs user activation/deactivation, creates Field Coordinator accounts and assigns `assignedAreas`, approves/rejects/reviews Partner Organizations (`/api/admin/partners/**`), views system-wide dashboards and reports (`/api/admin/dashboard`, `/api/admin/reports/**`), and exports centralized audit history (`/api/admin/audit/**`). Provisioned via `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (no public registration).
+2. **`COORDINATOR` (Field Coordinator in UI):** Scoped strictly to their `assignedAreas` — registers/verifies/cancels community needs, matches compatible offers (and reads `VERIFIED` partner profiles read-only via `/api/coordinator/partners`), creates/cancels allocations, assigns/reschedules/cancels dispatches, generates acknowledgement codes, confirms/rejects delivery proofs, and monitors area-scoped dashboards and `/api/reports/**`. Cannot register publicly.
+3. **`PARTNER` (Partner Organization):** Registers one organization profile, updates/resubmits rejected profiles, publishes/updates/withdraws resource offers once verified, views own allocations, contributions, dashboards, and partner reports.
+4. **`VOLUNTEER` (Volunteer):** Accepts/declines assigned dispatch tasks, confirms pickup, records physical delivery and discrepancies, submits recipient acknowledgement codes or delivery evidence, and tracks personal dashboard, 6-step task execution, and completed delivery history (`/volunteer/history`).
 
 ---
 
@@ -61,7 +64,7 @@ Detailed architecture, full REST API contracts, traceability matrix, and demonst
 ```mermaid
 flowchart LR
     Frontend["React 19 + Vite Frontend (Port 5173)"] -->|Bearer JWT + JSON| Security["Spring Security + JwtAuthenticationFilter"]
-    Security --> Controllers["24 REST Controllers (com.relieflink.controllers)"]
+    Security --> Controllers["27 REST Controllers (com.relieflink.controllers)"]
     Controllers --> Services["Business, Accounting, Dashboard, Report, Notification & Audit Services"]
     Services --> Repos["9 Spring Data JPA Repositories"]
     Repos --> MySQL[("MySQL 8.0 (relieflink)")]
@@ -87,24 +90,24 @@ erDiagram
 
 ### Backend (`src/main/java/com/relieflink/`)
 - `ReliefLinkApplication.java` — Spring Boot entrypoint
-- `config/` — `AppConfig` (CORS, `@EnableScheduling`, `Clock` bean), `DataInitializer` (dev-only coordinator seeding)
-- `controllers/` — `AuthController`, `HealthController`, `RoleAccessController`, `CoordinatorPartnerController`, `PartnerProfileController`, `AidNeedController`, `CoordinatorOfferController`, `PartnerOfferController`, `ResourceMatchingController`, `CoordinatorAllocationController`, `PartnerAllocationController`, `CoordinatorDispatchController`, `CoordinatorVolunteerController`, `VolunteerTaskController`, `CoordinatorDeliveryController`, `VolunteerDeliveryController`, `PartnerContributionController`, `CoordinatorDashboardController`, `PartnerDashboardController`, `VolunteerDashboardController`, `ReportController`, `PartnerReportController`, `NotificationController`, `CoordinatorAuditController`
-- `dto/`, `exceptions/` (`GlobalExceptionHandler`), `models/`, `repos/`, `security/` (`SecurityConfig`, `JwtService`, `JwtAuthenticationFilter`, `CustomUserDetailsService`), `services/`
+- `config/` — `AppConfig` (CORS, `@EnableScheduling`, `Clock` bean), `DataInitializer` (dev-only Admin & optional Field Coordinator seeding)
+- `controllers/` — `AuthController`, `HealthController`, `RoleAccessController`, `AdminController`, `AdminPartnerController`, `AdminReportController`, `AdminAuditController`, `CoordinatorPartnerController` (verified read-only), `PartnerProfileController`, `AidNeedController`, `CoordinatorOfferController`, `PartnerOfferController`, `ResourceMatchingController`, `CoordinatorAllocationController`, `PartnerAllocationController`, `CoordinatorDispatchController`, `CoordinatorVolunteerController`, `VolunteerTaskController`, `CoordinatorDeliveryController`, `VolunteerDeliveryController`, `PartnerContributionController`, `CoordinatorDashboardController`, `PartnerDashboardController`, `VolunteerDashboardController`, `ReportController`, `PartnerReportController`, `NotificationController`
+- `dto/`, `exceptions/` (`GlobalExceptionHandler`), `models/` (including `CoordinatorAreaSupport` for service-area enforcement), `repos/`, `security/` (`SecurityConfig`, `JwtService`, `JwtAuthenticationFilter`, `CustomUserDetailsService`), `services/`
 
 ### Frontend (`frontend/src/`)
-- `api/` — `axiosInstance.js`, `axiosClient.js`, and role/module API clients (`auth`, `partner`, `need`, `offer`, `matching`, `allocation`, `dispatch`, `volunteer`, `delivery`, `dashboard`, `report`, `notification`, `audit`, `health`)
-- `components/` — `Navbar`, `ConfirmModal`, status/badge helpers, `reports/`, `notifications/NotificationBell.jsx`
+- `api/` — `axiosInstance.js`, `axiosClient.js`, and role/module API clients (`admin`, `auth`, `partner`, `need`, `offer`, `matching`, `allocation`, `dispatch`, `volunteer`, `delivery`, `dashboard`, `report`, `notification`, `audit`, `health`)
+- `components/` — `layout/` (`AuthenticatedLayout`, collapsible dark-teal `Sidebar`, `TopHeader` profile menu + `NotificationBell`, `WorkspaceTabs`), `Navbar` (public pages), `ConfirmModal`, status/badge helpers, `reports/`, `notifications/NotificationBell.jsx`
 - `context/` — `AuthContext.jsx`, `NotificationContext.jsx`
-- `layouts/` — `MainLayout.jsx`
-- `pages/` — `HomePage`, `NotFoundPage`, `auth/*`, `coordinator/*`, `partner/*`, `volunteer/*`, `notifications/NotificationsPage`
+- `layouts/` — `MainLayout.jsx` (renders public shell vs `AuthenticatedLayout`)
+- `pages/` — `HomePage`, `NotFoundPage`, `auth/*`, `profile/UserProfilePage`, `admin/*` (`AdminDashboard`, `AdminUsersPage`, `AdminOrganizationsPage`, `AdminPartnerReview`, `AdminCoordinatorsPage`, `AdminReportsPage`, `AdminAuditPage`), `coordinator/*`, `partner/*`, `volunteer/*` (including `VolunteerHistoryPage`), `notifications/NotificationsPage`
 - `routes/` — `AppRoutes.jsx`, `ProtectedRoute.jsx`, `RoleBasedRoute.jsx`
 
 ---
 
 ## 7. Core Workflows & Business Rules
 
-1. **Partner Verification:** Registration creates `PENDING`; coordinator `approve` transitions to `VERIFIED`, `reject` requires `reason` (`REJECTED`), and partner `resubmit` resets `REJECTED -> PENDING`. Verified organizations lock `name`, `type`, and `serviceArea`.
-2. **Community Needs & Resource Offers:** Supports categories `FOOD`, `WATER`, `CLOTHING`, `SHELTER`, `HYGIENE`, `MEDICAL_SUPPLIES`, `OTHER` and units `KG`, `LITRE` (fractional permitted) vs `PACKET`, `PIECE`, `KIT`, `BOX`, `UNIT` (whole integers). Scheduled jobs (`NeedExpiryServiceImpl`, `ResourceOfferExpiryServiceImpl`) automatically expire overdue records under `SYSTEM` attribution.
+1. **Account Governance & Partner Verification:** Admin registers/activates/deactivates users and assigns `assignedAreas` to Field Coordinators. Partner organization registration creates `PENDING`; Admin `approve` transitions to `VERIFIED`, `reject` requires `reason` (`REJECTED`), and partner `resubmit` resets `REJECTED -> PENDING`. Verified organizations lock `name`, `type`, and `serviceArea`; Coordinators can read `VERIFIED` partners only.
+2. **Area-Scoped Community Needs & Matching:** Supports categories `FOOD`, `WATER`, `CLOTHING`, `SHELTER`, `HYGIENE`, `MEDICAL_SUPPLIES`, `OTHER` and units `KG`, `LITRE` (fractional permitted) vs `PACKET`, `PIECE`, `KIT`, `BOX`, `UNIT` (whole integers). Field Coordinators can create, verify, match, allocate, dispatch, and confirm deliveries only within their `assignedAreas`. Scheduled jobs (`NeedExpiryServiceImpl`, `ResourceOfferExpiryServiceImpl`) automatically expire overdue records under `SYSTEM` attribution.
 3. **Quantity Accounting (Modules 6 & 8):**
    - `activeReservedQuantity` = sum of `Allocation.allocatedQty` in `RESERVED`, `PROPOSED`, `CONFIRMED`, `DISPATCHED`, or unverified `DELIVERED`
    - `verifiedDeliveredQuantity` = sum of `Allocation.allocatedQty` in `FULFILLED` (or `DELIVERED` with verified `DeliveryProof`)
@@ -144,7 +147,7 @@ ALTER TABLE delivery_proofs MODIFY COLUMN acknowledgement_code_hash VARCHAR(255)
 
 Set environment variables using [.env.example](.env.example) (never commit real `.env` files or secrets):
 - **Database & Security:** `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_EXPIRATION_MS` (`86400000`), `SPRING_PROFILES_ACTIVE` (`dev`), `SERVER_PORT` (`8080`), `CORS_ALLOWED_ORIGINS` (`http://localhost:5173`)
-- **Dev Seeding (`dev` profile only):** `COORDINATOR_NAME`, `COORDINATOR_EMAIL`, `COORDINATOR_PASSWORD`
+- **Dev Seeding (`dev` profile only):** `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `COORDINATOR_NAME`, `COORDINATOR_EMAIL`, `COORDINATOR_PASSWORD`, `COORDINATOR_AREAS`
 - **Acknowledgement, Evidence & Reports:** `ACK_VALIDITY_HOURS` (`24`), `ACK_MAX_ATTEMPTS` (`5`), `ACK_GENERATION_COOLDOWN_SECONDS` (`30`), `ACK_MAX_GENERATIONS_PER_TASK` (`5`), `EVIDENCE_STORAGE_DIR` (`./uploads/delivery-evidence`), `EVIDENCE_MAX_FILE_BYTES` (`5242880`), `REPORTS_MAX_EXPORT_ROWS` (`5000`)
 - **Schedulers & Notifications:** `NEED_EXPIRY_CHECK_INTERVAL_MS` (`60000`), `OFFER_EXPIRY_CHECK_INTERVAL_MS` (`60000`), `NOTIFICATION_SCHEDULER_ENABLED` (`true`), `NOTIFICATION_SCHEDULER_INTERVAL_MS` (`300000`), `NOTIFICATION_SCHEDULER_BATCH_SIZE` (`100`), `NOTIFICATION_EXPIRY_REMINDER_HOURS` (`24`), `NOTIFICATION_PICKUP_REMINDER_HOURS` (`2`), `NOTIFICATION_DELIVERY_REMINDER_HOURS` (`2`), `NOTIFICATION_VERIFICATION_REMINDER_HOURS` (`24`), `NOTIFICATION_OVERDUE_COOLDOWN_HOURS` (`24`)
 - **Frontend ([frontend/.env.example](frontend/.env.example)):** `VITE_API_BASE_URL` (`http://localhost:8080`)
@@ -179,12 +182,11 @@ npm run build
 
 ## 11. Verified Test Results & Known Limitations
 
-- **Backend (`.\mvnw.cmd clean package` against MySQL `relieflink_test`):** **55 passed, 0 failed, 0 errors, 0 skipped** across all 13 test classes, including [FinalIntegrationAndConcurrencyTest.java](src/test/java/com/relieflink/FinalIntegrationAndConcurrencyTest.java) (full 12-step demonstration E2E workflow + Concurrency Scenarios C & E) and [NotificationAndAuditIntegrationTest.java](src/test/java/com/relieflink/NotificationAndAuditIntegrationTest.java). JAR `target/relieflink-0.0.1-SNAPSHOT.jar` built cleanly.
-- **Frontend (`npm test -- --maxWorkers=2` + `npm run build`):** **11 test files passed, 50 tests passed** (Vitest/JSDOM, using mocked API modules); `vite build` succeeded cleanly (`dist/` produced in 11.63s). Note: no dedicated ESLint `lint` script is configured in `frontend/package.json`.
-- **Live Server & MySQL Integrity Check (`relieflink` database, live JAR on `:8080` + Vite on `:5173`):**
-  - Executed 15 SQL integrity queries on `relieflink`: **0 violations** (no duplicate emails, invalid roles, orphaned allocations/proofs/notifications, invalid timestamps, or inconsistent `CONFIRMED` proofs).
-  - Live HTTP probe responses: Vite HTML `200 OK` (`552` bytes), `/api/health` (`UP`, `1057 ms` cold), `/api/coordinator/dashboard` (`518 ms`), `/api/reports/overview` (`199 ms`), `/api/reports/impact` (`276 ms`), `/api/notifications/summary` (`171 ms`), `/api/notifications?page=0&size=20` (`284 ms`), `/api/coordinator/audit?page=0&size=20` (`485 ms`), `/api/coordinator/audit/export` (`200 OK`, `750 ms`, `7668` bytes CSV).
+- **Backend (`.\mvnw.cmd clean package` against MySQL `relieflink_test`):** **58 passed, 0 failed, 0 errors, 0 skipped** across 14 test classes, including [AdminAndRoleSeparationIntegrationTest.java](src/test/java/com/relieflink/AdminAndRoleSeparationIntegrationTest.java), [FinalIntegrationAndConcurrencyTest.java](src/test/java/com/relieflink/FinalIntegrationAndConcurrencyTest.java), and [NotificationAndAuditIntegrationTest.java](src/test/java/com/relieflink/NotificationAndAuditIntegrationTest.java). JAR `target/relieflink-0.0.1-SNAPSHOT.jar` built cleanly.
+- **Frontend (`npm test -- --maxWorkers=2` + `npm run build`):** **12 test files passed, 54 tests passed** (Vitest/JSDOM, using mocked API modules), including [AdminAndUxSimplification.test.jsx](frontend/src/test/AdminAndUxSimplification.test.jsx); `vite build` succeeded cleanly (`dist/` produced in 10.48s). Note: no dedicated ESLint `lint` script is configured in `frontend/package.json`.
+- **Live Server & API Check (`relieflink` database, live JAR on `:8080` + Vite on `:5173`):**
+  - Verified live Vite HTML (`200 OK`, `552` bytes), CORS preflight (`200 OK`, `Allow-Origin: http://localhost:5173`), `/api/health` (`UP`), Admin seeding & login (`POST /api/auth/login` -> `ADMIN`), `/api/auth/me` (`active=true`), public registration blocking of `ADMIN` and `COORDINATOR` (`403`), `/api/admin/dashboard` (`11` users, `3` orgs, `4` coordinators), `/api/admin/users`, `/api/admin/coordinators`, `/api/admin/partners`, `/api/admin/reports/overview`, and `/api/admin/audit` (`41` events).
 - **Known Limitations:**
   - Automated live Chrome browser UI execution could not run because Chrome remote debugging (`DevToolsActivePort`) was unavailable in this environment; interactive Chrome visual/UI testing should be walked manually using the checklist in [docs/ARCHITECTURE_API_AND_DEMO.md](docs/ARCHITECTURE_API_AND_DEMO.md).
   - Notifications use in-app MySQL persistence and 30-second frontend polling (no WebSockets, email, SMS, or push notifications).
-  - No standalone external hackathon problem-statement file existed in the workspace, so requirement traceability is mapped against Modules 1–12 specifications.
+  - No standalone external hackathon problem-statement file existed in the workspace, so requirement traceability is mapped against Modules 1–12 and the Admin Role Separation & UI/UX Simplification specifications.

@@ -134,7 +134,15 @@ class FinalIntegrationAndConcurrencyTest {
 		coordinator.setEmail("demo.coord@relieflink.org");
 		coordinator.setPasswordHash(passwordEncoder.encode("CoordDemo123!"));
 		coordinator.setRole(Role.COORDINATOR);
+		coordinator.setAssignedAreaList(java.util.List.of("Demonstration Area A", "Central Hub"));
 		coordinator = userRepo.saveAndFlush(coordinator);
+
+		User adminUser = new User();
+		adminUser.setName("Demo Admin");
+		adminUser.setEmail("demo.admin@relieflink.org");
+		adminUser.setPasswordHash(passwordEncoder.encode("AdminDemo123!"));
+		adminUser.setRole(Role.ADMIN);
+		userRepo.saveAndFlush(adminUser);
 	}
 
 	@Test
@@ -171,6 +179,7 @@ class FinalIntegrationAndConcurrencyTest {
 				))))
 			.andExpect(status().isCreated());
 
+		String adminToken = login("demo.admin@relieflink.org", "AdminDemo123!");
 		String coordToken = login("demo.coord@relieflink.org", "CoordDemo123!");
 		String partnerToken = login("demo.partner@relieflink.org", "PartnerDemo123!");
 		String volunteerToken = login("demo.volunteer@relieflink.org", "VolunteerDemo123!");
@@ -191,8 +200,8 @@ class FinalIntegrationAndConcurrencyTest {
 			.andExpect(jsonPath("$.verificationStatus").value("PENDING"))
 			.andReturn());
 
-		mockMvc.perform(patch("/api/coordinator/partners/" + orgId + "/approve")
-				.header("Authorization", "Bearer " + coordToken)
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/approve")
+				.header("Authorization", "Bearer " + adminToken)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"remarks\":\"Verified for demo\"}"))
 			.andExpect(status().isOk())
@@ -453,8 +462,8 @@ class FinalIntegrationAndConcurrencyTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.unreadCount").value(0));
 
-		mockMvc.perform(get("/api/coordinator/audit")
-				.header("Authorization", "Bearer " + coordToken)
+		mockMvc.perform(get("/api/admin/audit")
+				.header("Authorization", "Bearer " + adminToken)
 				.param("size", "50"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.content[*].action", hasItem("USER_REGISTERED")))
@@ -462,8 +471,8 @@ class FinalIntegrationAndConcurrencyTest {
 			.andExpect(jsonPath("$.content[*].action", hasItem("NEED_FULFILLED")));
 
 		String auditCsv = new String(
-			mockMvc.perform(get("/api/coordinator/audit/export")
-					.header("Authorization", "Bearer " + coordToken))
+			mockMvc.perform(get("/api/admin/audit/export")
+					.header("Authorization", "Bearer " + adminToken))
 				.andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsByteArray(),
 			StandardCharsets.UTF_8
