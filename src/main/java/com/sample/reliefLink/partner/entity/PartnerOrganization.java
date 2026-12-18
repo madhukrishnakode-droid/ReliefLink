@@ -32,6 +32,15 @@ public class PartnerOrganization {
     @Column(nullable = false)
     private String serviceArea;
 
+    @Column(unique = true)
+    private String email;
+
+    @Column(length = 500)
+    private String rejectionReason;
+
+    private String reviewedBy;
+    private LocalDateTime reviewedAt;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private VerificationStatus verificationStatus =VerificationStatus.PENDING;

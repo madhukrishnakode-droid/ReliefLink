@@ -14,17 +14,20 @@ import com.sample.reliefLink.offer.dto.ResourceOfferRequestDTO;
 import com.sample.reliefLink.offer.dto.ResourceOfferResponseDTO;
 import com.sample.reliefLink.offer.dto.ResourceQuantityUpdateDTO;
 import com.sample.reliefLink.offer.service.ResourceOfferService;
+import com.sample.reliefLink.auth.PartnerIdentityResolver;
 
 @RestController
 @RequestMapping("/api/offers")
 public class ResourceOfferController {
 
     private final ResourceOfferService offerService;
+    private final PartnerIdentityResolver identityResolver;
 
     public ResourceOfferController(
-            ResourceOfferService offerService) {
-
+            ResourceOfferService offerService,
+            PartnerIdentityResolver identityResolver) {
         this.offerService = offerService;
+        this.identityResolver = identityResolver;
     }
 
     // 1. CREATE RESOURCE OFFER
@@ -34,7 +37,7 @@ public class ResourceOfferController {
             @Valid @RequestBody ResourceOfferRequestDTO request,
             Principal principal) {
 
-        Long partnerId = getPartnerId(principal);
+        Long partnerId = identityResolver.requirePartnerId(principal);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -48,7 +51,7 @@ public class ResourceOfferController {
     public ResponseEntity<List<ResourceOfferResponseDTO>>
             getMyOffers(Principal principal) {
 
-        Long partnerId = getPartnerId(principal);
+        Long partnerId = identityResolver.requirePartnerId(principal);
 
         return ResponseEntity.ok(
                 offerService.getMyOffers(partnerId));
@@ -61,7 +64,7 @@ public class ResourceOfferController {
             @PathVariable Long id,
             Principal principal) {
 
-        Long partnerId = getPartnerId(principal);
+        Long partnerId = identityResolver.requirePartnerId(principal);
 
         return ResponseEntity.ok(
                 offerService.getOfferById(id, partnerId));
@@ -75,7 +78,7 @@ public class ResourceOfferController {
             @Valid @RequestBody ResourceQuantityUpdateDTO request,
             Principal principal) {
 
-        Long partnerId = getPartnerId(principal);
+        Long partnerId = identityResolver.requirePartnerId(principal);
 
         return ResponseEntity.ok(
                 offerService.updateQuantity(
@@ -89,30 +92,10 @@ public class ResourceOfferController {
             @PathVariable Long id,
             Principal principal) {
 
-        Long partnerId = getPartnerId(principal);
+        Long partnerId = identityResolver.requirePartnerId(principal);
 
         return ResponseEntity.ok(
                 offerService.cancelOffer(id, partnerId));
     }
 
-    // TEMPORARY PARTNER IDENTIFICATION
-
-    private Long getPartnerId(Principal principal) {
-
-        if (principal == null) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Authentication required");
-        }
-
-        if (!principal.getName().equals("partner1")) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Invalid partner account");
-        }
-
-        return 1L;
-    }
 }
