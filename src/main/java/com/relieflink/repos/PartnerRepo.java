@@ -35,4 +35,7 @@ public interface PartnerRepo extends JpaRepository<PartnerOrganization, Long>, J
 
 	@Query("SELECT p.verificationStatus, COUNT(p) FROM PartnerOrganization p GROUP BY p.verificationStatus")
 	List<Object[]> countGroupedByVerificationStatus();
+
+	@Query("SELECT p FROM PartnerOrganization p ORDER BY p.name ASC, p.id ASC")
+	List<PartnerOrganization> findAllOrderByNameAsc();
 }

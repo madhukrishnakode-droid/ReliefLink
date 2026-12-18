@@ -177,4 +177,35 @@ public interface AllocationRepo extends JpaRepository<Allocation, Long>, JpaSpec
 
 	@Query("SELECT a.status, COUNT(a) FROM Allocation a WHERE a.offer.partner.id = :partnerId GROUP BY a.status")
 	List<Object[]> countGroupedByStatusForPartner(@Param("partnerId") Long partnerId);
+
+	@Query("SELECT a.need.id, COALESCE(SUM(a.allocatedQty), 0) FROM Allocation a "
+		+ "LEFT JOIN a.dispatchTask dt "
+		+ "LEFT JOIN dt.deliveryProof dp "
+		+ "WHERE (a.status IN ("
+		+ "com.relieflink.models.AllocationStatus.RESERVED, "
+		+ "com.relieflink.models.AllocationStatus.PROPOSED, "
+		+ "com.relieflink.models.AllocationStatus.CONFIRMED, "
+		+ "com.relieflink.models.AllocationStatus.DISPATCHED) "
+		+ "OR (a.status = com.relieflink.models.AllocationStatus.DELIVERED AND (dp IS NULL OR dp.confirmedAt IS NULL))) "
+		+ "GROUP BY a.need.id")
+	List<Object[]> sumActiveReservedGroupedByNeedId();
+
+	@Query("SELECT a.need.id, MAX(dp.confirmedAt) FROM Allocation a "
+		+ "JOIN a.dispatchTask dt "
+		+ "JOIN dt.deliveryProof dp "
+		+ "WHERE dp.confirmedAt IS NOT NULL "
+		+ "AND (a.status = com.relieflink.models.AllocationStatus.FULFILLED "
+		+ "OR a.status = com.relieflink.models.AllocationStatus.DELIVERED) "
+		+ "GROUP BY a.need.id")
+	List<Object[]> findLatestVerificationDateGroupedByNeedId();
+
+	@Query("SELECT a FROM Allocation a "
+		+ "JOIN FETCH a.need n "
+		+ "JOIN FETCH a.offer o "
+		+ "JOIN FETCH o.partner p "
+		+ "LEFT JOIN FETCH a.dispatchTask dt "
+		+ "LEFT JOIN FETCH dt.volunteer v "
+		+ "LEFT JOIN FETCH dt.deliveryProof dp "
+		+ "ORDER BY a.createdAt DESC, a.id DESC")
+	List<Allocation> findAllWithDetailsForReports();
 }

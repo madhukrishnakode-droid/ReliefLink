@@ -66,4 +66,7 @@ public interface AidNeedRepo extends JpaRepository<AidNeed, Long>, JpaSpecificat
 		@Param("now") LocalDateTime now,
 		Pageable pageable
 	);
+
+	@Query("SELECT n FROM AidNeed n ORDER BY n.createdAt DESC, n.id DESC")
+	List<AidNeed> findAllOrderByCreatedAtDesc();
 }

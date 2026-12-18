@@ -76,4 +76,7 @@ public interface ResourceOfferRepo extends JpaRepository<ResourceOffer, Long>, J
 
 	@Query("SELECT o FROM ResourceOffer o WHERE o.partner.id = :partnerId ORDER BY o.createdAt DESC, o.id DESC")
 	List<ResourceOffer> findAllByPartnerIdOrderByCreatedAtDesc(@Param("partnerId") Long partnerId);
+
+	@Query("SELECT o FROM ResourceOffer o JOIN FETCH o.partner p ORDER BY o.createdAt DESC, o.id DESC")
+	List<ResourceOffer> findAllWithPartnerForReports();
 }

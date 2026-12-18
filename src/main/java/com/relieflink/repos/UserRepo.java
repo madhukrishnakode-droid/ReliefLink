@@ -30,4 +30,6 @@ public interface UserRepo extends JpaRepository<User, Long>, JpaSpecificationExe
 	Optional<User> findByIdForUpdate(@Param("id") Long id);
 
 	long countByRole(Role role);
+
+	java.util.List<User> findByRoleOrderByNameAsc(Role role);
 }

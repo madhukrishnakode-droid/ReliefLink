@@ -176,4 +176,14 @@ public interface DispatchTaskRepo extends JpaRepository<DispatchTask, Long>, Jpa
 		+ "LEFT JOIN FETCH d.deliveryProof dp "
 		+ "WHERE d.volunteer.id = :volunteerId")
 	List<DispatchTask> findAllForVolunteerDashboard(@Param("volunteerId") Long volunteerId);
+
+	@Query("SELECT d FROM DispatchTask d "
+		+ "JOIN FETCH d.allocation a "
+		+ "JOIN FETCH a.need n "
+		+ "JOIN FETCH a.offer o "
+		+ "JOIN FETCH o.partner p "
+		+ "LEFT JOIN FETCH d.volunteer v "
+		+ "LEFT JOIN FETCH d.deliveryProof dp "
+		+ "ORDER BY COALESCE(d.deliveredAt, d.plannedDeliveryAt, d.plannedAt) DESC, d.id DESC")
+	List<DispatchTask> findAllWithDetailsForReports();
 }

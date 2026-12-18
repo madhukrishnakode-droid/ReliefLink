@@ -15,12 +15,14 @@ ReliefLink is a full-stack Disaster Resource Coordination platform that connects
 - **Module 7 – Dispatch and Volunteer Management:** Completed
 - **Module 8 – Delivery and Verified Fulfilment:** Completed
 - **Module 9 – Role-Based Dashboards:** Completed
-  - Read-only role-scoped dashboard services (`CoordinatorDashboardServiceImpl`, `PartnerDashboardServiceImpl`, `VolunteerDashboardServiceImpl`) using database aggregate counts, batch allocation sums, centralized quantity accounting, verified fulfilment logic, and overdue dispatch detection
-  - REST dashboard endpoints (`GET /api/coordinator/dashboard`, `GET /api/partner/dashboard`, `GET /api/volunteer/dashboard`) enforcing `@PreAuthorize` + principal-derived ownership, gracefully returning onboarding prompts when a partner has no organization profile yet
-  - Aligned destination list API filters (`activeOnly=true` on community needs and coordinator/partner allocations; `upcoming=true` on volunteer tasks) and frontend URL `searchParams` initialization across management list pages
-  - Interactive React dashboards (`CoordinatorDashboard`, `PartnerDashboard`, `VolunteerDashboard`), shared Recharts visualizations (need lifecycle donut, category & area average fulfilment bar charts, offer resource breakdown stacked bars, offer status donut, volunteer task status donut & 4-week verified delivery bar chart), responsive Bootstrap grids, skeleton loading, error retry preserving prior data, and 60s visibility-aware polling + manual refresh via `useDashboardPolling`
+- **Module 10 – Reports and Analytics:** Completed
+  - Read-only analytical services (`ReportServiceImpl`, `ReportExportServiceImpl`, `ReportValidationSupport`) reusing Module 6 centralized accounting, Module 8 verified fulfilment logic, and Module 9 KPI definitions
+  - System-wide coordinator endpoints (`GET /api/reports/overview`, `/needs`, `/categories`, `/areas`, `/resources`, `/allocations`, `/deliveries`, `/fulfilment`, `/partners`, `/volunteers`, `/trends`, `/impact`, and `/{reportType}/export`) plus organization-scoped partner endpoints (`GET /api/partner/reports/contributions`, `/resources`, and `/export` routes)
+  - Server-side multi-criteria filter validation, allowlisted sorting, default 20-row pagination (max 100), date-only inclusive end-day `[from 00:00, to+1d 00:00)` semantics, `COHORT` vs `VERIFICATION_ACTIVITY` fulfilment modes, unit-safe grouping, delivery/verification delay calculations, chronological zero-filled trends (`DAILY`/`WEEKLY`/`MONTHLY`), and SDG-aligned operational indicators
+  - Hardened RFC-4180 UTF-8 CSV export (`Content-Disposition`, `nosniff`, `no-store`) with OWASP formula-injection neutralization, configurable `max-export-rows` (`5000`) fail-fast (`413`) protection, and `REPORT_EXPORTED` audit logging on successful exports only
+  - Responsive React Reports workspace (`CoordinatorReportsPage`, `PartnerReportsPage`, shared `ReportFilters`, `ReportHeader`, `ReportSummaryCards`, `ReportChart`, `ReportTable`, `ExportCSVButton`) with role route protection and Navbar links
 
-Upcoming modules (not yet implemented): Reports and Analytics (Module 10), Notifications and Audit History (Module 11), and Final Integration and Testing (Module 12).
+Upcoming modules (not yet implemented): Notifications and Audit History (Module 11) and Final Integration and Testing (Module 12).
 
 ## Technology Stack & Versions
 
@@ -121,7 +123,20 @@ Upcoming modules (not yet implemented): Reports and Analytics (Module 10), Notif
   - **Uncommitted vs Currently Allocatable Offer Quantity:** Uncommitted = `max(0, offered - reserved - verifiedDelivered)`. Currently allocatable equals uncommitted only when the partner organization is `VERIFIED`, offer status is active, and `now` is within `[availableFrom, availableUntil)`; otherwise `0`.
   - **Overdue Tasks:** Active tasks (`ASSIGNED`, `ACCEPTED`, `PICKED_UP`) past `COALESCE(plannedDeliveryAt, plannedAt)`. `DELIVERED` awaiting verification is never marked overdue.
 - **Data Refresh & Authorization:** Dashboards use strict `@PreAuthorize` + principal-derived ownership (cross-role access returns `403`), abort stale in-flight requests, refresh every 60s when visible and on focus/manual refresh, and preserve previously loaded state on recoverable refresh errors.
-- **Known Scope Limitations & Dependencies for Module 10:** Custom date-range analytical reports, exportable CSV/PDF reporting, and centralized notifications remain out of scope for Module 9 and belong to Modules 10–11. Evidence file uploads continue to use local filesystem storage (`uploads/delivery-proofs`, excluded from Git).
+- **Known Scope Limitations & Dependencies for Module 10:** Replaced by Module 10 implementation below.
+
+### Reports and Analytics (Module 10)
+- **Available Report Types & APIs:**
+  - Coordinator (`ROLE_COORDINATOR`): `/api/reports/overview`, `/needs`, `/categories`, `/areas`, `/resources`, `/allocations`, `/deliveries`, `/fulfilment`, `/partners`, `/volunteers`, `/trends`, `/impact`, and `/api/reports/{reportType}/export`
+  - Partner (`ROLE_PARTNER`): `/api/partner/reports/contributions`, `/api/partner/reports/resources`, `/api/partner/reports/contributions/export`, `/api/partner/reports/resources/export` (principal-derived organization isolation; returns empty onboarding state when no org exists)
+- **Date Filtering Semantics:** Supports `YYYY-MM-DD` (inclusive `[from 00:00:00, to+1d 00:00:00)`) and ISO date-time bounds: Needs/Categories/Areas/Offers/Allocations filter by `createdAt`; Deliveries by `COALESCE(deliveredAt, plannedDeliveryAt, plannedAt)`; Verified Fulfilment `COHORT` by `AidNeed.createdAt` vs `VERIFICATION_ACTIVITY` by `DeliveryProof.confirmedAt`; Partner Contributions by `confirmedAt`.
+- **Formulas:**
+  - **Resource Utilization:** Reservation `% = reserved / offered * 100`, Verified `% = verified / offered * 100`, Committed `% = (reserved + verified) / offered * 100`; uncommitted vs currently allocatable separated identically to Module 9.
+  - **Allocation Fulfilment Rate:** `fulfilled / (total - cancelled) * 100`.
+  - **Delivery Performance:** On-time rate evaluates non-cancelled delivered tasks with a valid deadline (`!deliveredAt.isAfter(plannedDeliveryAt)`), excluding pending verification and cancelled tasks; physical delivery delay (`max(0, deliveredAt - plannedDeliveryAt)`) and verification delay (`confirmedAt - deliveredAt`) reported in hours (latest planned deadline used; schedule diffs preserved in audit logs).
+  - **SDG-Aligned Operational Indicators:** Mapped across SDG 1, 2 (`FOOD`), 3 (`HYGIENE`/`MEDICAL_SUPPLIES`), 6 (`WATER`), 12 (offer utilization), and 17 (partner/volunteer participation) with explicit disclaimer (`not official UN SDG measurements`); `householdSizeBand` reports record counts without claiming unique households/lives saved.
+- **CSV Export & Security:** RFC-4180 UTF-8 CSV streaming up to `REPORTS_MAX_EXPORT_ROWS` (`5000`; throws `413` instead of silent truncation), prefix-neutralizes untrusted strings starting with `=`, `+`, `-`, `@`, `\t`, or `\r` while keeping numbers unquoted, omits secrets/hashes/private contacts, and records `REPORT_EXPORTED` `AuditEvent` after successful generation.
+- **Known Limitations & Module 11 Dependencies:** PDF/scheduled email exports remain excluded; centralized notification center and full user-facing audit log browser belong to Module 11.
 
 ## MySQL Configuration & Environment Variables
 
@@ -145,27 +160,27 @@ ALTER TABLE delivery_proofs MODIFY COLUMN acknowledgement_code_hash VARCHAR(255)
 Required environment variables (see [.env.example](.env.example)):
 - `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_EXPIRATION_MS`, `SPRING_PROFILES_ACTIVE`, `CORS_ALLOWED_ORIGINS`
 - `NEED_EXPIRY_CHECK_INTERVAL_MS` (default `60000`), `OFFER_EXPIRY_CHECK_INTERVAL_MS` (default `60000`)
-- `APP_UPLOAD_DIR` (default `uploads/delivery-proofs`), `ACK_CODE_EXPIRATION_HOURS` (`24`), `ACK_CODE_MAX_ATTEMPTS` (`5`), `ACK_CODE_REGEN_COOLDOWN_SECONDS` (`30`), `ACK_CODE_MAX_GENERATIONS` (`5`)
+- `APP_UPLOAD_DIR` (default `uploads/delivery-proofs`), `ACK_CODE_EXPIRATION_HOURS` (`24`), `ACK_CODE_MAX_ATTEMPTS` (`5`), `ACK_CODE_REGEN_COOLDOWN_SECONDS` (`30`), `ACK_CODE_MAX_GENERATIONS` (`5`), `REPORTS_MAX_EXPORT_ROWS` (`5000`)
 - `COORDINATOR_NAME`, `COORDINATOR_EMAIL`, `COORDINATOR_PASSWORD` (`dev` profile only)
 - Frontend ([frontend/.env.example](frontend/.env.example)): `VITE_API_BASE_URL`
 
 ## Setup, Startup & Testing Instructions
 
 ```powershell
-# Run all 47 backend integration tests (across 10 test classes) against isolated relieflink_test DB
+# Run all 50 backend integration tests (across 11 test classes) against isolated relieflink_test DB
 .\mvnw.cmd clean test
 
 # Start Spring Boot backend
 .\mvnw.cmd spring-boot:run
 
-# Run all 42 frontend tests (across 8 Vitest suites) and production build (inside frontend/)
+# Run all 45 frontend tests (across 9 Vitest suites) and production build (inside frontend/)
 npm install
 npm test
 npm run dev
 npm run build
 ```
 
-## Latest Verified Results (Module 9)
-- **Backend (`.\mvnw.cmd clean test`):** `47 passed, 0 failed, 0 errors, 0 skipped` across 10 test classes (including `RoleDashboardsIntegrationTest` covering empty data, 401/403 authorization, partner/volunteer data isolation, read-only guarantees, and full 34-step E2E dashboard consistency).
-- **Frontend (`npm test` + `npm run build`):** `8 test files passed, 42 tests passed` (Vitest/JSDOM); `vite build` succeeded cleanly.
-- **Live Server Latency Sample (`relieflink` MySQL):** Coordinator dashboard `227 ms` cold / `83 ms` warm; Partner dashboard `158 ms` cold / `63 ms` warm; Volunteer dashboard `39 ms` cold / `18 ms` warm.
+## Latest Verified Results (Module 10)
+- **Backend (`.\mvnw.cmd clean test`):** `50 passed, 0 failed, 0 errors, 0 skipped` across 11 test classes (including `ReportsAndAnalyticsIntegrationTest` covering 401/403 authorization, invalid filter rejection, CSV formula injection & `413` limit enforcement, `REPORT_EXPORTED` audit, and 28-step E2E report consistency + dashboard parity).
+- **Frontend (`npm test` + `npm run build`):** `9 test files passed, 45 tests passed` (Vitest/JSDOM); `vite build` succeeded cleanly.
+- **Live Server Latency Sample (`relieflink` MySQL):** Overview `73 ms` cold / `42 ms` warm; Needs `46 ms`, Categories `36 ms`, Areas `38 ms`, Resources `37 ms`, Allocations `48 ms`, Deliveries `31 ms`, Fulfilment `28 ms`, Partners `36 ms`, Volunteers `37 ms`, Trends `44 ms`, Impact `48 ms`, Partner Contributions `30 ms`, Partner Resources `22 ms`.

@@ -6,6 +6,7 @@ import Register from '../pages/auth/Register';
 import Unauthorized from '../pages/auth/Unauthorized';
 import CoordinatorPartnerReview from '../pages/coordinator/CoordinatorPartnerReview';
 import CoordinatorPartnersList from '../pages/coordinator/CoordinatorPartnersList';
+import CoordinatorReportsPage from '../pages/coordinator/reports/CoordinatorReportsPage';
 import CoordinatorNeedCreate from '../pages/coordinator/needs/CoordinatorNeedCreate';
 import CoordinatorNeedDetails from '../pages/coordinator/needs/CoordinatorNeedDetails';
 import CoordinatorNeedEdit from '../pages/coordinator/needs/CoordinatorNeedEdit';
@@ -33,6 +34,7 @@ import PartnerOfferCreate from '../pages/partner/offers/PartnerOfferCreate';
 import PartnerOfferDetails from '../pages/partner/offers/PartnerOfferDetails';
 import PartnerOfferEdit from '../pages/partner/offers/PartnerOfferEdit';
 import PartnerOffersList from '../pages/partner/offers/PartnerOffersList';
+import PartnerReportsPage from '../pages/partner/reports/PartnerReportsPage';
 import VolunteerDashboard from '../pages/volunteer/VolunteerDashboard';
 import VolunteerTaskDetails from '../pages/volunteer/VolunteerTaskDetails';
 import VolunteerTasksList from '../pages/volunteer/VolunteerTasksList';
@@ -70,6 +72,8 @@ export default function AppRoutes() {
             <Route path="/coordinator/volunteers" element={<CoordinatorVolunteersList />} />
             <Route path="/coordinator/deliveries" element={<CoordinatorDeliveriesList />} />
             <Route path="/coordinator/deliveries/:dispatchId" element={<CoordinatorDeliveryDetails />} />
+            <Route path="/coordinator/reports" element={<CoordinatorReportsPage />} />
+            <Route path="/coordinator/reports/:reportType" element={<CoordinatorReportsPage />} />
           </Route>
 
           <Route element={<RoleBasedRoute allowedRoles={[ROLES.PARTNER]} />}>
@@ -86,6 +90,7 @@ export default function AppRoutes() {
             <Route path="/partner/allocations" element={<PartnerAllocationsList />} />
             <Route path="/partner/allocations/:id" element={<PartnerAllocationDetails />} />
             <Route path="/partner/contributions" element={<PartnerContributionsList />} />
+            <Route path="/partner/reports" element={<PartnerReportsPage />} />
           </Route>
 
           <Route element={<RoleBasedRoute allowedRoles={[ROLES.VOLUNTEER]} />}>
