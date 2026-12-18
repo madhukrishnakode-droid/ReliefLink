@@ -34,7 +34,11 @@ public interface DispatchTaskRepo extends JpaRepository<DispatchTask, Long>, Jpa
 		"allocation.offer.partner",
 		"volunteer",
 		"assignedBy",
-		"cancelledBy"
+		"cancelledBy",
+		"deliveryProof",
+		"deliveryProof.submittedBy",
+		"deliveryProof.reviewedBy",
+		"deliveryProof.confirmedBy"
 	})
 	Page<DispatchTask> findAll(Specification<DispatchTask> spec, Pageable pageable);
 
@@ -46,7 +50,10 @@ public interface DispatchTaskRepo extends JpaRepository<DispatchTask, Long>, Jpa
 		+ "LEFT JOIN FETCH d.volunteer v "
 		+ "LEFT JOIN FETCH d.assignedBy ab "
 		+ "LEFT JOIN FETCH d.cancelledBy cb "
-		+ "LEFT JOIN FETCH d.deliveryProof "
+		+ "LEFT JOIN FETCH d.deliveryProof dp "
+		+ "LEFT JOIN FETCH dp.submittedBy "
+		+ "LEFT JOIN FETCH dp.reviewedBy "
+		+ "LEFT JOIN FETCH dp.confirmedBy "
 		+ "WHERE d.id = :id")
 	Optional<DispatchTask> findDetailsById(@Param("id") Long id);
 
@@ -58,7 +65,10 @@ public interface DispatchTaskRepo extends JpaRepository<DispatchTask, Long>, Jpa
 		+ "JOIN FETCH d.volunteer v "
 		+ "LEFT JOIN FETCH d.assignedBy ab "
 		+ "LEFT JOIN FETCH d.cancelledBy cb "
-		+ "LEFT JOIN FETCH d.deliveryProof "
+		+ "LEFT JOIN FETCH d.deliveryProof dp "
+		+ "LEFT JOIN FETCH dp.submittedBy "
+		+ "LEFT JOIN FETCH dp.reviewedBy "
+		+ "LEFT JOIN FETCH dp.confirmedBy "
 		+ "WHERE d.id = :id AND v.id = :volunteerId")
 	Optional<DispatchTask> findOwnedDetailsById(@Param("id") Long id, @Param("volunteerId") Long volunteerId);
 

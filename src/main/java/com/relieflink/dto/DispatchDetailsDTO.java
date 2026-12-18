@@ -6,10 +6,13 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.relieflink.models.AllocationStatus;
+import com.relieflink.models.DeliveryDiscrepancyType;
+import com.relieflink.models.DeliveryVerificationStatus;
 import com.relieflink.models.DispatchStatus;
 import com.relieflink.models.NeedStatus;
 import com.relieflink.models.OfferStatus;
 import com.relieflink.models.UrgencyLevel;
+import com.relieflink.models.VerificationMethod;
 import com.relieflink.models.VerificationStatus;
 
 import lombok.AllArgsConstructor;
@@ -71,7 +74,37 @@ public class DispatchDetailsDTO {
 	private LocalDateTime declinedAt;
 	private String declineReason;
 	private LocalDateTime pickedUpAt;
+	private String pickupRemarks;
 	private LocalDateTime deliveredAt;
+	private BigDecimal reportedDeliveredQty;
+	private String deliveryRemarks;
+	private boolean hasDiscrepancy;
+	private boolean discrepancyResolved;
+	private DeliveryDiscrepancyType discrepancyType;
+	private BigDecimal discrepancyActualQty;
+	private String discrepancyRemarks;
+	private LocalDateTime discrepancyReportedAt;
+
+	private DeliveryVerificationStatus verificationStatus;
+	private VerificationMethod verificationMethod;
+	private boolean hasActiveAcknowledgementCode;
+	private LocalDateTime acknowledgementIssuedAt;
+	private LocalDateTime acknowledgementExpiresAt;
+	private LocalDateTime acknowledgementUsedAt;
+	private int acknowledgementAttemptCount;
+	private String proofUrl;
+	private String evidenceFileName;
+	private String acknowledgementNotes;
+	private String proofRemarks;
+	private String reviewRequestReason;
+	private String submittedByName;
+	private LocalDateTime submittedAt;
+	private String reviewedByName;
+	private LocalDateTime reviewedAt;
+	private String rejectionReason;
+	private String reviewRemarks;
+	private String confirmedByName;
+	private LocalDateTime confirmedAt;
 
 	private Long cancelledById;
 	private String cancelledByName;

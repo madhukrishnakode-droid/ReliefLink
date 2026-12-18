@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.relieflink.models.DeliveryVerificationStatus;
 import com.relieflink.models.DispatchStatus;
 import com.relieflink.models.UrgencyLevel;
 
@@ -40,6 +41,12 @@ public class DispatchResponse {
 	private boolean overdue;
 	private LocalDateTime assignedAt;
 	private LocalDateTime acceptedAt;
+	private LocalDateTime pickedUpAt;
+	private LocalDateTime deliveredAt;
+	private BigDecimal reportedDeliveredQty;
+	private DeliveryVerificationStatus verificationStatus;
+	private boolean hasDiscrepancy;
+	private LocalDateTime confirmedAt;
 	private LocalDateTime createdAt;
 	private LocalDateTime updatedAt;
 }

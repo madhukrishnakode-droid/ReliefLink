@@ -1,8 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import {
+  confirmPickup,
+  recordDelivery,
+  reportDeliveryDiscrepancy,
+  requestCoordinatorReview,
+  submitAcknowledgement,
+  submitDeliveryProof
+} from '../../api/deliveryApi';
 import { acceptTask, declineTask, getMyTaskById } from '../../api/volunteerApi';
 import ConfirmModal from '../../components/ConfirmModal';
 import DispatchStatusBadge from '../../components/DispatchStatusBadge';
+import VerificationStatusBadge from '../../components/VerificationStatusBadge';
+import { DISCREPANCY_TYPES, FRACTIONAL_UNITS } from '../../utils/constants';
 
 function formatDateTime(value) {
   if (!value) {
@@ -19,10 +29,28 @@ export default function VolunteerTaskDetails() {
   const [apiError, setApiError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
 
-  const [modalMode, setModalMode] = useState(null); // ACCEPT | DECLINE
-  const [declineReason, setDeclineReason] = useState('');
-  const [modalError, setModalError] = useState('');
+  // Modal modes: ACCEPT | DECLINE | PICKUP | DELIVER | DISCREPANCY | PROOF | REVIEW
+  const [modalMode, setModalMode] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState('');
+
+  const [declineReason, setDeclineReason] = useState('');
+  const [pickupRemarks, setPickupRemarks] = useState('');
+  const [deliveredQty, setDeliveredQty] = useState('');
+  const [deliveryRemarks, setDeliveryRemarks] = useState('');
+
+  const [issueType, setIssueType] = useState(DISCREPANCY_TYPES[0]);
+  const [actualDeliveredQty, setActualDeliveredQty] = useState('');
+  const [discrepancyRemarks, setDiscrepancyRemarks] = useState('');
+
+  const [ackCode, setAckCode] = useState('');
+  const [ackError, setAckError] = useState('');
+
+  const [proofRemarks, setProofRemarks] = useState('');
+  const [acknowledgementNotes, setAcknowledgementNotes] = useState('');
+  const [proofUrl, setProofUrl] = useState('');
+  const [proofFile, setProofFile] = useState(null);
+  const [reviewReason, setReviewReason] = useState('');
 
   const loadTask = useCallback(async () => {
     setLoading(true);
@@ -40,31 +68,161 @@ export default function VolunteerTaskDetails() {
 
   useEffect(() => {
     loadTask();
+    return () => {
+      setAckCode('');
+    };
   }, [loadTask]);
 
-  const handleConfirm = async () => {
+  const openModal = (mode) => {
+    setModalMode(mode);
+    setModalError('');
+    if (mode === 'PICKUP') {
+      setPickupRemarks('');
+    } else if (mode === 'DELIVER') {
+      setDeliveredQty(String(task?.allocatedQty ?? ''));
+      setDeliveryRemarks('');
+    } else if (mode === 'DISCREPANCY') {
+      setIssueType(DISCREPANCY_TYPES[0]);
+      setActualDeliveredQty('');
+      setDiscrepancyRemarks('');
+    } else if (mode === 'PROOF') {
+      setProofRemarks('');
+      setAcknowledgementNotes('');
+      setProofUrl('');
+      setProofFile(null);
+    } else if (mode === 'REVIEW') {
+      setReviewReason('');
+    } else if (mode === 'DECLINE') {
+      setDeclineReason('');
+    }
+  };
+
+  const handleAcknowledgeSubmit = async (event) => {
+    event.preventDefault();
+    const cleaned = ackCode.trim();
+    if (!/^\d{6}$/.test(cleaned)) {
+      setAckError('Enter the 6-digit numeric acknowledgement code from the recipient.');
+      return;
+    }
+    setSubmitting(true);
+    setAckError('');
+    setApiError('');
+    try {
+      await submitAcknowledgement(task.id, cleaned);
+      setAckCode('');
+      setActionMessage(`Delivery for Task #${task.id} verified via recipient acknowledgement code.`);
+      await loadTask();
+    } catch (error) {
+      setAckCode('');
+      setAckError(error?.response?.data?.message || 'Acknowledgement verification failed.');
+      await loadTask();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleConfirmModal = async () => {
     if (!task) return;
+    setModalError('');
+
     if (modalMode === 'DECLINE' && !declineReason.trim()) {
       setModalError('Decline reason is required.');
       return;
     }
-    setSubmitting(true);
-    setModalError('');
-    try {
-      let updated;
-      if (modalMode === 'ACCEPT') {
-        updated = await acceptTask(task.id);
-        setActionMessage(`Task #${updated.id} accepted successfully. Ready for pickup workflow in Module 8.`);
-      } else {
-        updated = await declineTask(task.id, declineReason.trim());
-        setActionMessage(`Task #${updated.id} declined. Coordinator has been recorded as pending reassignment.`);
+
+    if (modalMode === 'DELIVER') {
+      const num = Number(deliveredQty);
+      const allocated = Number(task.allocatedQty);
+      if (!deliveredQty || !Number.isFinite(num) || num <= 0) {
+        setModalError('Delivered quantity must be greater than zero.');
+        return;
       }
-      setTask(updated);
+      if (!FRACTIONAL_UNITS.includes(task.unit) && !Number.isInteger(num)) {
+        setModalError(`Unit ${task.unit} requires a whole-number quantity.`);
+        return;
+      }
+      if (num > allocated) {
+        setModalError(`Delivered quantity cannot exceed allocated quantity (${allocated} ${task.unit}).`);
+        return;
+      }
+      if (num < allocated) {
+        setModalError(
+          `Partial quantity (${num} < ${allocated} ${task.unit}) must be submitted via "Report Delivery Issue".`
+        );
+        return;
+      }
+    }
+
+    if (modalMode === 'DISCREPANCY' && !discrepancyRemarks.trim()) {
+      setModalError('Discrepancy remarks are required.');
+      return;
+    }
+
+    if (modalMode === 'PROOF') {
+      if (!proofRemarks.trim() && !acknowledgementNotes.trim() && !proofUrl.trim() && !proofFile) {
+        setModalError('Provide delivery remarks, acknowledgement notes, a proof reference, or an allowed file.');
+        return;
+      }
+      if (proofFile && proofFile.size > 5 * 1024 * 1024) {
+        setModalError('Uploaded evidence file must not exceed 5 MB.');
+        return;
+      }
+    }
+
+    if (modalMode === 'REVIEW' && !reviewReason.trim()) {
+      setModalError('Please explain why coordinator manual review is requested.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (modalMode === 'ACCEPT') {
+        const updated = await acceptTask(task.id);
+        setTask(updated);
+        setActionMessage(`Task #${updated.id} accepted successfully. Ready for pickup workflow in Module 8.`);
+      } else if (modalMode === 'DECLINE') {
+        const updated = await declineTask(task.id, declineReason.trim());
+        setTask(updated);
+        setActionMessage(`Task #${updated.id} declined. Coordinator notified for reassignment.`);
+      } else if (modalMode === 'PICKUP') {
+        const updated = await confirmPickup(task.id, pickupRemarks.trim());
+        setTask(updated);
+        setActionMessage(`Resource pickup confirmed at ${formatDateTime(updated.pickedUpAt)}.`);
+      } else if (modalMode === 'DELIVER') {
+        const updated = await recordDelivery(task.id, {
+          deliveredQty: Number(deliveredQty),
+          remarks: deliveryRemarks.trim() || null
+        });
+        setTask(updated);
+        setActionMessage(`Delivery of ${updated.reportedDeliveredQty} ${updated.unit} recorded. Verification is required before fulfilment.`);
+      } else if (modalMode === 'DISCREPANCY') {
+        await reportDeliveryDiscrepancy(task.id, {
+          issueType,
+          actualDeliveredQty: actualDeliveredQty !== '' ? Number(actualDeliveredQty) : null,
+          remarks: discrepancyRemarks.trim()
+        });
+        setActionMessage('Delivery discrepancy reported for coordinator review.');
+        await loadTask();
+      } else if (modalMode === 'PROOF') {
+        await submitDeliveryProof(
+          task.id,
+          {
+            remarks: proofRemarks.trim() || null,
+            acknowledgementNotes: acknowledgementNotes.trim() || null,
+            proofUrl: proofUrl.trim() || null
+          },
+          proofFile
+        );
+        setActionMessage('Delivery evidence submitted for coordinator review (UNDER_REVIEW).');
+        await loadTask();
+      } else if (modalMode === 'REVIEW') {
+        await requestCoordinatorReview(task.id, reviewReason.trim());
+        setActionMessage('Manual coordinator verification requested (UNDER_REVIEW).');
+        await loadTask();
+      }
       setModalMode(null);
-      setDeclineReason('');
     } catch (error) {
-      const msg = error?.response?.data?.message || 'Unable to update task status.';
-      setModalError(msg);
+      setModalError(error?.response?.data?.message || 'Unable to complete task operation.');
       await loadTask();
     } finally {
       setSubmitting(false);
@@ -95,6 +253,14 @@ export default function VolunteerTaskDetails() {
   }
 
   const canRespond = task.status === 'ASSIGNED';
+  const canPickup = task.status === 'ACCEPTED';
+  const canDeliver = task.status === 'PICKED_UP';
+  const isDelivered = task.status === 'DELIVERED';
+  const isConfirmed = task.status === 'CONFIRMED';
+  const canReportDiscrepancy =
+    (task.status === 'PICKED_UP' || task.status === 'DELIVERED') && task.verificationStatus !== 'VERIFIED';
+  const canVerifyOrSubmitProof = isDelivered && task.verificationStatus !== 'VERIFIED';
+  const hasUnresolvedDiscrepancy = task.hasDiscrepancy && !task.discrepancyResolved;
 
   return (
     <div className="row justify-content-center">
@@ -103,31 +269,33 @@ export default function VolunteerTaskDetails() {
           <Link className="btn btn-outline-secondary btn-sm" to="/volunteer/tasks">
             &larr; Back to My Tasks
           </Link>
-          {canRespond && (
-            <div className="d-flex gap-2">
-              <button
-                type="button"
-                className="btn btn-success btn-sm"
-                onClick={() => {
-                  setModalError('');
-                  setModalMode('ACCEPT');
-                }}
-              >
-                Accept Task
+          <div className="d-flex flex-wrap gap-2">
+            {canRespond && (
+              <>
+                <button type="button" className="btn btn-success btn-sm" onClick={() => openModal('ACCEPT')}>
+                  Accept Task
+                </button>
+                <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => openModal('DECLINE')}>
+                  Decline Task
+                </button>
+              </>
+            )}
+            {canPickup && (
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => openModal('PICKUP')}>
+                Confirm Pickup
               </button>
-              <button
-                type="button"
-                className="btn btn-outline-danger btn-sm"
-                onClick={() => {
-                  setDeclineReason('');
-                  setModalError('');
-                  setModalMode('DECLINE');
-                }}
-              >
-                Decline Task
+            )}
+            {canDeliver && (
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => openModal('DELIVER')}>
+                Record Delivery
               </button>
-            </div>
-          )}
+            )}
+            {canReportDiscrepancy && (
+              <button type="button" className="btn btn-outline-warning btn-sm" onClick={() => openModal('DISCREPANCY')}>
+                Report Delivery Issue
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="alert alert-warning small" role="note">
@@ -138,6 +306,13 @@ export default function VolunteerTaskDetails() {
         {task.overdue && (
           <div className="alert alert-warning" role="alert">
             <strong>Overdue Task:</strong> Planned delivery time ({formatDateTime(task.plannedDeliveryAt)}) has passed.
+          </div>
+        )}
+
+        {hasUnresolvedDiscrepancy && (
+          <div className="alert alert-danger" role="alert">
+            <strong>Unresolved Discrepancy ({task.discrepancyType}):</strong> {task.discrepancyRemarks}. Verification
+            is blocked until coordinator review.
           </div>
         )}
 
@@ -153,10 +328,10 @@ export default function VolunteerTaskDetails() {
           </div>
         )}
 
-        {task.status === 'ACCEPTED' && !actionMessage && (
-          <div className="alert alert-success">
-            <strong>Accepted:</strong> You accepted this assignment on {formatDateTime(task.acceptedAt)}. This task is
-            ready for the pickup workflow (Module 8).
+        {isConfirmed && (
+          <div className="alert alert-success" role="status">
+            <strong>Delivery Verified &amp; Confirmed:</strong> Method {task.verificationMethod} at{' '}
+            {formatDateTime(task.confirmedAt)}. Fulfilment updated.
           </div>
         )}
 
@@ -171,7 +346,16 @@ export default function VolunteerTaskDetails() {
                   {task.allocatedQty} {task.unit} &middot; {task.offerCategory}
                 </div>
               </div>
-              <DispatchStatusBadge status={task.status} overdue={task.overdue} />
+              <div className="d-flex flex-wrap gap-2">
+                <DispatchStatusBadge status={task.status} overdue={task.overdue} />
+                {(isDelivered || isConfirmed) && (
+                  <VerificationStatusBadge
+                    status={task.verificationStatus || 'PENDING'}
+                    hasDiscrepancy={task.hasDiscrepancy}
+                    discrepancyResolved={task.discrepancyResolved}
+                  />
+                )}
+              </div>
             </div>
 
             <div className="row g-3">
@@ -191,20 +375,14 @@ export default function VolunteerTaskDetails() {
                 </div>
               </div>
               <div className="col-md-6">
-                <div className="text-muted small">Planned Pickup Time</div>
-                <div>{formatDateTime(task.plannedPickupAt)}</div>
+                <div className="text-muted small">Planned Pickup / Delivery</div>
+                <div className="small">Pickup: {formatDateTime(task.plannedPickupAt)}</div>
+                <div className="small">Delivery: {formatDateTime(task.plannedDeliveryAt)}</div>
               </div>
               <div className="col-md-6">
-                <div className="text-muted small">Planned Delivery Time</div>
-                <div>{formatDateTime(task.plannedDeliveryAt)}</div>
-              </div>
-              <div className="col-md-6">
-                <div className="text-muted small">Assigned At</div>
-                <div>{formatDateTime(task.assignedAt)}</div>
-              </div>
-              <div className="col-md-6">
-                <div className="text-muted small">Accepted At</div>
-                <div>{formatDateTime(task.acceptedAt)}</div>
+                <div className="text-muted small">Actual Pickup / Delivery</div>
+                <div className="small">Picked Up: {formatDateTime(task.pickedUpAt)}</div>
+                <div className="small">Delivered: {formatDateTime(task.deliveredAt)}</div>
               </div>
               <div className="col-12">
                 <div className="text-muted small">Coordinator Instructions</div>
@@ -212,6 +390,13 @@ export default function VolunteerTaskDetails() {
                   {task.remarks || 'No additional instructions provided.'}
                 </div>
               </div>
+              {task.rejectionReason && (
+                <div className="col-12">
+                  <div className="alert alert-danger mb-0">
+                    <strong>Evidence Rejected:</strong> {task.rejectionReason}. Submit corrected evidence below.
+                  </div>
+                </div>
+              )}
               {task.declineReason && (
                 <div className="col-12">
                   <div className="alert alert-danger mb-0">
@@ -219,29 +404,128 @@ export default function VolunteerTaskDetails() {
                   </div>
                 </div>
               )}
-              {task.cancellationReason && (
-                <div className="col-12">
-                  <div className="alert alert-secondary mb-0">
-                    <strong>Cancellation Reason:</strong> {task.cancellationReason}
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         </div>
 
+        {canVerifyOrSubmitProof && (
+          <div className="row g-4 mb-4">
+            <div className="col-md-6">
+              <div className="card shadow-sm h-100">
+                <div className="card-body p-4">
+                  <h2 className="h6 mb-2">Verify with Recipient Acknowledgement Code</h2>
+                  <p className="text-muted small">
+                    Obtain the 6-digit single-use acknowledgement code directly from the recipient after delivery.
+                  </p>
+                  {hasUnresolvedDiscrepancy ? (
+                    <div className="alert alert-warning small mb-0">
+                      Acknowledgement verification is disabled while a delivery discrepancy is unresolved.
+                    </div>
+                  ) : (
+                    <form onSubmit={handleAcknowledgeSubmit}>
+                      <div className="mb-2">
+                        <label htmlFor="ack-code-input" className="form-label small">
+                          6-Digit Acknowledgement Code
+                        </label>
+                        <input
+                          id="ack-code-input"
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={6}
+                          autoComplete="off"
+                          className={`form-control ${ackError ? 'is-invalid' : ''}`}
+                          value={ackCode}
+                          onChange={(e) => {
+                            setAckCode(e.target.value);
+                            setAckError('');
+                          }}
+                          placeholder="••••••"
+                          disabled={submitting}
+                        />
+                        {ackError && <div className="invalid-feedback">{ackError}</div>}
+                      </div>
+                      <button type="submit" className="btn btn-success btn-sm" disabled={submitting}>
+                        {submitting ? 'Verifying...' : 'Verify Delivery'}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="col-md-6">
+              <div className="card shadow-sm h-100">
+                <div className="card-body p-4">
+                  <h2 className="h6 mb-2">Evidence &amp; Manual Coordinator Review</h2>
+                  <p className="text-muted small">
+                    If the recipient code is unavailable or evidence was rejected, submit delivery proof or request coordinator verification.
+                  </p>
+                  <div className="d-flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => openModal('PROOF')}
+                    >
+                      {task.verificationStatus === 'REJECTED' ? 'Resubmit Delivery Evidence' : 'Submit Delivery Evidence'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm"
+                      onClick={() => openModal('REVIEW')}
+                    >
+                      Request Coordinator Review
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         <ConfirmModal
           isOpen={Boolean(modalMode)}
-          title={modalMode === 'ACCEPT' ? 'Accept Dispatch Task' : 'Decline Dispatch Task'}
+          title={
+            modalMode === 'ACCEPT'
+              ? 'Accept Dispatch Task'
+              : modalMode === 'DECLINE'
+                ? 'Decline Dispatch Task'
+                : modalMode === 'PICKUP'
+                  ? 'Confirm Resource Pickup'
+                  : modalMode === 'DELIVER'
+                    ? 'Record Resource Delivery'
+                    : modalMode === 'DISCREPANCY'
+                      ? 'Report Delivery Issue'
+                      : modalMode === 'PROOF'
+                        ? 'Submit Delivery Evidence'
+                        : 'Request Coordinator Review'
+          }
           message={
             modalMode === 'ACCEPT'
-              ? `Confirm acceptance of Task #${task.id}: ${task.allocatedQty} ${task.unit} of "${task.resourceName}" from ${task.pickupArea} to ${task.deliveryArea} (Pickup ${formatDateTime(task.plannedPickupAt)}, Delivery ${formatDateTime(task.plannedDeliveryAt)}).`
-              : `Provide a reason for declining Task #${task.id} so a coordinator can reassign it.`
+              ? `Confirm acceptance of Task #${task.id}: ${task.allocatedQty} ${task.unit} of "${task.resourceName}".`
+              : modalMode === 'PICKUP'
+                ? `Confirm physical collection of ${task.allocatedQty} ${task.unit} of "${task.resourceName}" from ${task.partnerName} (${task.pickupArea}).`
+                : modalMode === 'DELIVER'
+                  ? `Record physical delivery of Task #${task.id} (${task.allocatedQty} ${task.unit}) at ${task.deliveryArea}. Verification is still required before fulfilment.`
+                  : ''
           }
-          confirmLabel={modalMode === 'ACCEPT' ? 'Confirm Accept' : 'Confirm Decline'}
-          confirmVariant={modalMode === 'ACCEPT' ? 'success' : 'danger'}
+          confirmLabel={
+            modalMode === 'ACCEPT'
+              ? 'Confirm Accept'
+              : modalMode === 'DECLINE'
+                ? 'Confirm Decline'
+                : modalMode === 'PICKUP'
+                  ? 'Confirm Pickup'
+                  : modalMode === 'DELIVER'
+                    ? 'Confirm Delivery'
+                    : modalMode === 'DISCREPANCY'
+                      ? 'Submit Discrepancy'
+                      : modalMode === 'PROOF'
+                        ? 'Submit for Review'
+                        : 'Submit Request'
+          }
+          confirmVariant={modalMode === 'DECLINE' ? 'danger' : modalMode === 'DISCREPANCY' ? 'warning' : 'primary'}
           submitting={submitting}
-          onConfirm={handleConfirm}
+          onConfirm={handleConfirmModal}
           onCancel={() => !submitting && setModalMode(null)}
         >
           {modalError && (
@@ -249,6 +533,7 @@ export default function VolunteerTaskDetails() {
               {modalError}
             </div>
           )}
+
           {modalMode === 'DECLINE' && (
             <div>
               <label htmlFor="volunteer-decline-reason" className="form-label small">
@@ -258,10 +543,182 @@ export default function VolunteerTaskDetails() {
                 id="volunteer-decline-reason"
                 className="form-control"
                 rows="3"
-                maxLength={1000}
                 value={declineReason}
                 onChange={(e) => setDeclineReason(e.target.value)}
-                placeholder="Explain why you cannot take this task"
+                disabled={submitting}
+              />
+            </div>
+          )}
+
+          {modalMode === 'PICKUP' && (
+            <div>
+              <label htmlFor="pickup-remarks" className="form-label small">
+                Pickup Remarks (Optional)
+              </label>
+              <textarea
+                id="pickup-remarks"
+                className="form-control"
+                rows="2"
+                value={pickupRemarks}
+                onChange={(e) => setPickupRemarks(e.target.value)}
+                placeholder="Handover notes at partner warehouse"
+                disabled={submitting}
+              />
+            </div>
+          )}
+
+          {modalMode === 'DELIVER' && (
+            <div>
+              <div className="mb-3">
+                <label htmlFor="deliver-qty" className="form-label small">
+                  Delivered Quantity ({task.unit})
+                </label>
+                <input
+                  id="deliver-qty"
+                  type="number"
+                  step={FRACTIONAL_UNITS.includes(task.unit) ? '0.01' : '1'}
+                  className="form-control"
+                  value={deliveredQty}
+                  onChange={(e) => setDeliveredQty(e.target.value)}
+                  disabled={submitting}
+                />
+              </div>
+              <div>
+                <label htmlFor="deliver-remarks" className="form-label small">
+                  Delivery Remarks (Optional)
+                </label>
+                <textarea
+                  id="deliver-remarks"
+                  className="form-control"
+                  rows="2"
+                  value={deliveryRemarks}
+                  onChange={(e) => setDeliveryRemarks(e.target.value)}
+                  disabled={submitting}
+                />
+              </div>
+            </div>
+          )}
+
+          {modalMode === 'DISCREPANCY' && (
+            <div>
+              <div className="mb-2">
+                <label htmlFor="disc-type" className="form-label small">
+                  Issue Type
+                </label>
+                <select
+                  id="disc-type"
+                  className="form-select"
+                  value={issueType}
+                  onChange={(e) => setIssueType(e.target.value)}
+                  disabled={submitting}
+                >
+                  {DISCREPANCY_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="mb-2">
+                <label htmlFor="disc-qty" className="form-label small">
+                  Actual Delivered Quantity ({task.unit}, Optional)
+                </label>
+                <input
+                  id="disc-qty"
+                  type="number"
+                  step={FRACTIONAL_UNITS.includes(task.unit) ? '0.01' : '1'}
+                  className="form-control"
+                  value={actualDeliveredQty}
+                  onChange={(e) => setActualDeliveredQty(e.target.value)}
+                  disabled={submitting}
+                />
+              </div>
+              <div>
+                <label htmlFor="disc-remarks" className="form-label small">
+                  Discrepancy Remarks
+                </label>
+                <textarea
+                  id="disc-remarks"
+                  className="form-control"
+                  rows="2"
+                  value={discrepancyRemarks}
+                  onChange={(e) => setDiscrepancyRemarks(e.target.value)}
+                  disabled={submitting}
+                />
+              </div>
+            </div>
+          )}
+
+          {modalMode === 'PROOF' && (
+            <div>
+              <div className="mb-2">
+                <label htmlFor="proof-remarks" className="form-label small">
+                  Delivery Evidence Remarks
+                </label>
+                <textarea
+                  id="proof-remarks"
+                  className="form-control"
+                  rows="2"
+                  value={proofRemarks}
+                  onChange={(e) => setProofRemarks(e.target.value)}
+                  disabled={submitting}
+                />
+              </div>
+              <div className="mb-2">
+                <label htmlFor="proof-notes" className="form-label small">
+                  Recipient Acknowledgement Notes
+                </label>
+                <input
+                  id="proof-notes"
+                  type="text"
+                  className="form-control"
+                  value={acknowledgementNotes}
+                  onChange={(e) => setAcknowledgementNotes(e.target.value)}
+                  placeholder="Community center signed logbook ref"
+                  disabled={submitting}
+                />
+              </div>
+              <div className="mb-2">
+                <label htmlFor="proof-url" className="form-label small">
+                  Document Reference (Optional)
+                </label>
+                <input
+                  id="proof-url"
+                  type="text"
+                  className="form-control"
+                  value={proofUrl}
+                  onChange={(e) => setProofUrl(e.target.value)}
+                  disabled={submitting}
+                />
+              </div>
+              <div>
+                <label htmlFor="proof-file" className="form-label small">
+                  Upload Receipt / Proof (JPEG, PNG, PDF up to 5 MB)
+                </label>
+                <input
+                  id="proof-file"
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                  className="form-control"
+                  onChange={(e) => setProofFile(e.target.files?.[0] || null)}
+                  disabled={submitting}
+                />
+              </div>
+            </div>
+          )}
+
+          {modalMode === 'REVIEW' && (
+            <div>
+              <label htmlFor="review-reason" className="form-label small">
+                Reason for Coordinator Review
+              </label>
+              <textarea
+                id="review-reason"
+                className="form-control"
+                rows="3"
+                value={reviewReason}
+                onChange={(e) => setReviewReason(e.target.value)}
+                placeholder="e.g., Recipient acknowledgement code unavailable or expired"
                 disabled={submitting}
               />
             </div>

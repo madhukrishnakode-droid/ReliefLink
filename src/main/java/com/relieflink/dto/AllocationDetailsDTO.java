@@ -61,6 +61,10 @@ public class AllocationDetailsDTO {
 	private String dispatchStatus;
 	private LocalDateTime dispatchPlannedPickupAt;
 	private LocalDateTime dispatchPlannedDeliveryAt;
+	private LocalDateTime dispatchPickedUpAt;
+	private LocalDateTime dispatchDeliveredAt;
+	private String dispatchVerificationStatus;
+	private LocalDateTime dispatchConfirmedAt;
 	private String dispatchRemarks;
 
 	private Long createdById;
@@ -126,7 +130,7 @@ public class AllocationDetailsDTO {
 			offerId, resourceName, offerCategory, offerArea, offerDescription,
 			offerAvailableFrom, offerAvailableUntil, offerStatus, offerQuantities,
 			partnerId, partnerName, partnerVerificationStatus, partnerContactPerson, partnerContactNumber,
-			hasDispatchTask, dispatchTaskId, dispatchStatus, null, null, null,
+			hasDispatchTask, dispatchTaskId, dispatchStatus, null, null, null, null, null, null, null,
 			createdById, createdByName, createdByEmail, cancelledById, cancelledByName,
 			cancelledAt, cancellationReason, createdAt, updatedAt, auditHistory
 		);

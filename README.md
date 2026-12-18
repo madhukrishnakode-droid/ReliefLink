@@ -13,15 +13,16 @@ ReliefLink is a full-stack Disaster Resource Coordination platform that connects
 - **Module 5 – Resource Offer Management:** Completed
 - **Module 6 – Resource Matching and Allocation:** Completed
 - **Module 7 – Dispatch and Volunteer Management:** Completed
-  - Extended `DispatchTask` and `DispatchStatus` (`ASSIGNED`, `ACCEPTED`, `DECLINED`, `PICKED_UP`, `DELIVERED`, `CONFIRMED`, `CANCELLED`) while preserving `@OneToOne` allocation uniqueness and `@Version` optimistic locking
-  - Volunteer discovery & real-time workload aggregation from dispatch records (`GET /api/coordinator/volunteers`, `GET /api/coordinator/volunteers/{id}`)
-  - Coordinator dispatch lifecycle with pessimistic lock ordering, schedule validation against offer availability and need deadlines, and volunteer interval overlap prevention (`GET /api/coordinator/dispatch/eligible-allocations`, `POST /api/coordinator/dispatch`, `GET /api/coordinator/dispatch`, `GET /api/coordinator/dispatch/{id}`, `PATCH /api/coordinator/dispatch/{id}/reassign`, `/reschedule`, `/cancel`, `/replan`)
-  - Allocation lifecycle integration (`RESERVED -> DISPATCHED` on dispatch assignment/replan, `DISPATCHED -> RESERVED` on dispatch cancellation without releasing resource reservation)
-  - Volunteer task workspace (`GET /api/volunteer/tasks`, `GET /api/volunteer/tasks/{id}`, `PATCH /api/volunteer/tasks/{id}/accept`, `PATCH /api/volunteer/tasks/{id}/decline`) with ownership enforcement, overdue detection, and audit history
-  - Partner read-only dispatch schedule visibility integrated into `GET /api/partner/allocations/{id}`
-  - React pages (`/coordinator/dispatch`, `/coordinator/dispatch/create`, `/coordinator/dispatch/:id`, `/coordinator/volunteers`, `/volunteer/tasks`, `/volunteer/tasks/:id`) and color-coded status/overdue badges
+- **Module 8 – Delivery and Verified Fulfilment:** Completed
+  - Extended `DispatchTask` (`reportedDeliveredQty`, `deliveryRemarks`, `discrepancyType`, `discrepancyRemarks`, `discrepancyReportedAt`) and `DeliveryProof` (`verificationStatus`, `verificationMethod`, nullable `acknowledgementCodeHash`, `acknowledgementIssuedAt`, `acknowledgementExpiresAt`, `acknowledgementUsedAt`, `acknowledgementAttemptCount`, `acknowledgementGenerationCount`, `lastAcknowledgementGeneratedAt`, `submittedBy`, `submittedAt`, `reviewedBy`, `reviewedAt`, `rejectionReason`, `reviewRemarks`, `@Version`)
+  - Volunteer physical handover & evidence lifecycle (`PATCH /api/volunteer/tasks/{id}/pickup`, `PATCH /api/volunteer/tasks/{id}/deliver`, `POST /api/volunteer/tasks/{id}/discrepancy`, `POST /api/volunteer/tasks/{id}/acknowledge`, `POST /api/volunteer/tasks/{id}/proof` [JSON & multipart <= 5 MB], `POST /api/volunteer/tasks/{id}/request-review`, `GET /api/volunteer/tasks/{id}/proof`)
+  - Secure single-use 6-digit recipient acknowledgement codes (`SecureRandom`, BCrypt-hashed, `REQUIRES_NEW` attempt tracking, configurable 24h expiry, 5 failed attempts limit, 30s regeneration cooldown, 5 max generations, `Cache-Control: no-store`)
+  - Coordinator delivery verification queue & review endpoints (`POST /api/coordinator/dispatch/{id}/acknowledgement-code`, `GET /api/coordinator/deliveries/pending`, `GET /api/coordinator/deliveries`, `GET /api/coordinator/deliveries/{dispatchId}`, `GET /api/coordinator/deliveries/{dispatchId}/evidence`, `PATCH /api/coordinator/deliveries/{dispatchId}/confirm`, `PATCH /api/coordinator/deliveries/{dispatchId}/reject`)
+  - Authoritative transactional `FulfilmentService` atomically updating `DeliveryProof` (`VERIFIED`), `DispatchTask` (`CONFIRMED`), `Allocation` (`FULFILLED`), centralized `QuantityAccountingService` balances, and `AidNeed.status` (`PARTIALLY_FULFILLED` / `FULFILLED`; preserving `EXPIRED` if incomplete) under pessimistic row locks
+  - Partner read-only verified contribution history (`GET /api/partner/contributions`) enforcing strict organization isolation and excluding unverified deliveries
+  - React pages and components (`VerificationStatusBadge`, `CoordinatorDeliveriesList`, `CoordinatorDeliveryDetails`, `PartnerContributionsList`, extended `VolunteerTaskDetails`, `CoordinatorDispatchDetails`, `CoordinatorNeedDetails`, `PartnerAllocationDetails`, `QuantityProgressBar` fulfilment %, and role navigation)
 
-Upcoming modules (not yet implemented): Delivery and Verified Fulfilment (Module 8), Role-Based Dashboards (Module 9), Reports and Analytics (Module 10), Notifications and Audit History (Module 11), and Final Integration and Testing (Module 12).
+Upcoming modules (not yet implemented): Role-Based Dashboards (Module 9), Reports and Analytics (Module 10), Notifications and Audit History (Module 11), and Final Integration and Testing (Module 12).
 
 ## Technology Stack & Versions
 
@@ -89,7 +90,27 @@ Upcoming modules (not yet implemented): Delivery and Verified Fulfilment (Module
   - `PATCH /api/volunteer/tasks/{id}/accept` – Accept an `ASSIGNED` task (`ACCEPTED`)
   - `PATCH /api/volunteer/tasks/{id}/decline` – Decline an `ASSIGNED` task with required `reason` (`DECLINED`)
 
-**Dependencies Reserved for Module 8:** `PICKED_UP`, `DELIVERED`, and `CONFIRMED` transitions, delivery acknowledgement codes, `DeliveryProof` submission, and verified fulfilment updates will be implemented in Module 8.
+### Delivery & Verified Fulfilment (Module 8)
+- Volunteer (`ROLE_VOLUNTEER`):
+  - `PATCH /api/volunteer/tasks/{id}/pickup` – Confirm physical pickup (`ACCEPTED -> PICKED_UP`)
+  - `PATCH /api/volunteer/tasks/{id}/deliver` – Record delivery (`PICKED_UP -> DELIVERED`, validates `reportedDeliveredQty == allocatedQty`, initializes `PENDING` `DeliveryProof`)
+  - `POST /api/volunteer/tasks/{id}/discrepancy` – Report shortage/damage/recipient-unavailable discrepancy (sets discrepancy flags and moves verification to `UNDER_REVIEW`, blocking auto-verification via ack code)
+  - `POST /api/volunteer/tasks/{id}/acknowledge` – Submit 6-digit recipient acknowledgement code; verifies BCrypt hash, enforces attempt/expiry limits, triggers atomic fulfilment
+  - `POST /api/volunteer/tasks/{id}/proof` – Submit evidence URL/remarks or upload JPEG/PNG/PDF (`<= 5 MB`, stored outside web root in `APP_UPLOAD_DIR`) and transition to `UNDER_REVIEW`
+  - `POST /api/volunteer/tasks/{id}/request-review` – Request coordinator manual review when recipient acknowledgement code is unavailable
+  - `GET /api/volunteer/tasks/{id}/proof` – View verification status, review/rejection remarks, and audit metadata (never returns hashes or plaintext codes)
+- Coordinator (`ROLE_COORDINATOR`):
+  - `POST /api/coordinator/dispatch/{id}/acknowledgement-code` – Generate/regenerate 6-digit recipient acknowledgement code (`Cache-Control: no-store`, rate-limited)
+  - `GET /api/coordinator/deliveries/pending`, `GET /api/coordinator/deliveries`, `GET /api/coordinator/deliveries/{dispatchId}` – Search, filter, and inspect deliveries and verification queues
+  - `GET /api/coordinator/deliveries/{dispatchId}/evidence` – Stream uploaded evidence file (with `nosniff`) or return external evidence URL reference
+  - `PATCH /api/coordinator/deliveries/{dispatchId}/confirm` – Manually confirm `DELIVERED` task (`UNDER_REVIEW` -> `VERIFIED`, `CONFIRMED`, `FULFILLED`)
+  - `PATCH /api/coordinator/deliveries/{dispatchId}/reject` – Reject insufficient/invalid evidence (`-> REJECTED`) while keeping `DispatchTask` `DELIVERED` and resource reservation intact for resubmission
+- Partner (`ROLE_PARTNER`):
+  - `GET /api/partner/contributions` – Organization-scoped verified contribution history (`CONFIRMED` / `FULFILLED` deliveries only; unverified deliveries excluded)
+
+**Concurrency & Accounting Guarantees:** `FulfilmentService` acquires pessimistic row locks (`AidNeed` -> `ResourceOffer` -> `Allocation` -> `DispatchTask` -> `DeliveryProof`) in deterministic lock order, prevents double-fulfilment via optimistic `@Version` + DB status checks, and updates `AidNeed.status` (`PARTIALLY_FULFILLED` / `FULFILLED`, or retains `EXPIRED` when incomplete).
+
+**Known Scope Limitations & Module 9 Dependencies:** Evidence file uploads use local filesystem storage (`uploads/delivery-proofs`, excluded from Git) rather than external object storage. Role-based dashboard KPIs, analytics charts, and notification centers remain reserved for Modules 9–11.
 
 ## MySQL Configuration & Environment Variables
 
@@ -100,18 +121,20 @@ CREATE DATABASE IF NOT EXISTS relieflink;
 CREATE DATABASE IF NOT EXISTS relieflink_test;
 ```
 
-If upgrading an existing Module 1 `relieflink` database (where `status` columns were originally generated as MySQL `ENUM`s), widen the status columns non-destructively so all Module 4 & 5 statuses are accepted:
+If upgrading an existing Module 1 `relieflink` database (where `status` columns were originally generated as MySQL `ENUM`s and `acknowledgement_code_hash` was `NOT NULL`), widen the columns non-destructively so all Module 4–8 workflows work cleanly:
 
 ```sql
 ALTER TABLE aid_needs MODIFY COLUMN status VARCHAR(30) NOT NULL;
 ALTER TABLE resource_offers MODIFY COLUMN status VARCHAR(30) NOT NULL;
 ALTER TABLE allocations MODIFY COLUMN status VARCHAR(30) NOT NULL;
 ALTER TABLE dispatch_tasks MODIFY COLUMN status VARCHAR(30) NOT NULL;
+ALTER TABLE delivery_proofs MODIFY COLUMN acknowledgement_code_hash VARCHAR(255) NULL;
 ```
 
 Required environment variables (see [.env.example](.env.example)):
 - `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_EXPIRATION_MS`, `SPRING_PROFILES_ACTIVE`, `CORS_ALLOWED_ORIGINS`
 - `NEED_EXPIRY_CHECK_INTERVAL_MS` (default `60000`), `OFFER_EXPIRY_CHECK_INTERVAL_MS` (default `60000`)
+- `APP_UPLOAD_DIR` (default `uploads/delivery-proofs`), `ACK_CODE_EXPIRATION_HOURS` (`24`), `ACK_CODE_MAX_ATTEMPTS` (`5`), `ACK_CODE_REGEN_COOLDOWN_SECONDS` (`30`), `ACK_CODE_MAX_GENERATIONS` (`5`)
 - `COORDINATOR_NAME`, `COORDINATOR_EMAIL`, `COORDINATOR_PASSWORD` (`dev` profile only)
 - Frontend ([frontend/.env.example](frontend/.env.example)): `VITE_API_BASE_URL`
 

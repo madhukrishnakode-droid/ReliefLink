@@ -1,5 +1,6 @@
 package com.relieflink.models;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import org.hibernate.annotations.CreationTimestamp;
@@ -106,8 +107,39 @@ public class DispatchTask {
 	@Column(name = "picked_up_at")
 	private LocalDateTime pickedUpAt;
 
+	@Size(max = 1000)
+	@Column(name = "pickup_remarks", length = 1000)
+	private String pickupRemarks;
+
 	@Column(name = "delivered_at")
 	private LocalDateTime deliveredAt;
+
+	@Column(name = "reported_delivered_qty", precision = 12, scale = 2)
+	private BigDecimal reportedDeliveredQty;
+
+	@Size(max = 2000)
+	@Column(name = "delivery_remarks", length = 2000)
+	private String deliveryRemarks;
+
+	@Column(name = "has_discrepancy", nullable = false)
+	private boolean hasDiscrepancy = false;
+
+	@Column(name = "discrepancy_resolved", nullable = false)
+	private boolean discrepancyResolved = true;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "discrepancy_type", length = 40)
+	private DeliveryDiscrepancyType discrepancyType;
+
+	@Column(name = "discrepancy_actual_qty", precision = 12, scale = 2)
+	private BigDecimal discrepancyActualQty;
+
+	@Size(max = 1000)
+	@Column(name = "discrepancy_remarks", length = 1000)
+	private String discrepancyRemarks;
+
+	@Column(name = "discrepancy_reported_at")
+	private LocalDateTime discrepancyReportedAt;
 
 	@ToString.Exclude
 	@ManyToOne(fetch = FetchType.LAZY)

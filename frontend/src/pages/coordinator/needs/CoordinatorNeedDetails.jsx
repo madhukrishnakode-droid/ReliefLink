@@ -246,6 +246,7 @@ export default function CoordinatorNeedDetails() {
                   remaining={need.remainingQuantity}
                   unit={need.unit}
                   indicator={need.allocationIndicator}
+                  showFulfilmentPct
                 />
               </div>
               <div className="col-md-4">

@@ -499,6 +499,7 @@ public class AllocationServiceImpl implements AllocationService {
 
 		boolean crossArea = !normalizeArea(need.getArea()).equals(normalizeArea(offer.getArea()));
 
+		var proof = dispatchTask != null ? dispatchTask.getDeliveryProof() : null;
 		return new AllocationDetailsDTO(
 			allocation.getId(),
 			allocation.getAllocatedQty(),
@@ -534,6 +535,10 @@ public class AllocationServiceImpl implements AllocationService {
 			dispatchTask != null ? dispatchTask.getStatus().name() : null,
 			dispatchTask != null ? dispatchTask.getPlannedPickupAt() : null,
 			dispatchTask != null ? (dispatchTask.getPlannedDeliveryAt() != null ? dispatchTask.getPlannedDeliveryAt() : dispatchTask.getPlannedAt()) : null,
+			dispatchTask != null ? dispatchTask.getPickedUpAt() : null,
+			dispatchTask != null ? dispatchTask.getDeliveredAt() : null,
+			proof != null && proof.getVerificationStatus() != null ? proof.getVerificationStatus().name() : null,
+			proof != null ? proof.getConfirmedAt() : null,
 			dispatchTask != null ? dispatchTask.getRemarks() : null,
 			partnerView ? null : (creator != null ? creator.getId() : null),
 			partnerView ? null : (creator != null ? creator.getName() : null),

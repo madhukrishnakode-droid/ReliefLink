@@ -17,7 +17,8 @@ export default function QuantityProgressBar({
   delivered = 0,
   remaining,
   unit = '',
-  indicator
+  indicator,
+  showFulfilmentPct = false
 }) {
   const totalNum = toNumber(total);
   const reservedNum = toNumber(reserved);
@@ -34,7 +35,10 @@ export default function QuantityProgressBar({
   return (
     <div className="border rounded p-3 bg-light">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-        <span className="small fw-semibold">{label}</span>
+        <span className="small fw-semibold">
+          {label}
+          {showFulfilmentPct && ` — Verified Fulfilment: ${deliveredPct.toFixed(0)}%`}
+        </span>
         <span className="badge bg-secondary-subtle text-dark border">{statusLabel}</span>
       </div>
       <div className="progress mb-2" style={{ height: '14px' }}>

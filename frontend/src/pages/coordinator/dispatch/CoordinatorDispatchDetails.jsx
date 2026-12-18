@@ -191,6 +191,9 @@ export default function CoordinatorDispatchDetails() {
             &larr; Back to Dispatch Management
           </Link>
           <div className="d-flex flex-wrap gap-2">
+            <Link className="btn btn-outline-primary btn-sm" to={`/coordinator/deliveries/${dispatch.id}`}>
+              Delivery &amp; Verification
+            </Link>
             {canModifyBeforePickup && (
               <>
                 <button

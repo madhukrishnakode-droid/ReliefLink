@@ -20,6 +20,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.relieflink.dto.ApiErrorResponse;
@@ -146,6 +147,30 @@ public class GlobalExceptionHandler {
 			request.getRequestURI(),
 			null
 		);
+	}
+
+	@ExceptionHandler({ PayloadTooLargeException.class, MaxUploadSizeExceededException.class })
+	public ResponseEntity<ApiErrorResponse> handlePayloadTooLarge(
+			Exception ex,
+			HttpServletRequest request) {
+		String message = ex instanceof PayloadTooLargeException
+			? ex.getMessage()
+			: "Uploaded evidence exceeds the maximum permitted file size.";
+		return buildErrorResponse(HttpStatus.valueOf(413), message, request.getRequestURI(), null);
+	}
+
+	@ExceptionHandler(UnsupportedMediaTypeException.class)
+	public ResponseEntity<ApiErrorResponse> handleUnsupportedMediaType(
+			UnsupportedMediaTypeException ex,
+			HttpServletRequest request) {
+		return buildErrorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ex.getMessage(), request.getRequestURI(), null);
+	}
+
+	@ExceptionHandler(TooManyRequestsException.class)
+	public ResponseEntity<ApiErrorResponse> handleTooManyRequests(
+			TooManyRequestsException ex,
+			HttpServletRequest request) {
+		return buildErrorResponse(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request.getRequestURI(), null);
 	}
 
 	@ExceptionHandler(Exception.class)

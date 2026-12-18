@@ -4,6 +4,7 @@ import { getPartnerAllocationById } from '../../../api/allocationApi';
 import AllocationStatusBadge from '../../../components/AllocationStatusBadge';
 import DispatchStatusBadge from '../../../components/DispatchStatusBadge';
 import { NeedStatusBadge, UrgencyBadge } from '../../../components/NeedBadges';
+import VerificationStatusBadge from '../../../components/VerificationStatusBadge';
 import OfferStatusBadge from '../../../components/OfferStatusBadge';
 import QuantityProgressBar from '../../../components/QuantityProgressBar';
 
@@ -108,7 +109,12 @@ export default function PartnerAllocationDetails() {
 
             {allocation.hasDispatchTask && (
               <div className="border rounded p-3 bg-light mb-3 small">
-                <div className="fw-semibold mb-1">Handover &amp; Dispatch Schedule (Task #{allocation.dispatchTaskId})</div>
+                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                  <div className="fw-semibold">Handover &amp; Dispatch Schedule (Task #{allocation.dispatchTaskId})</div>
+                  {allocation.dispatchVerificationStatus && (
+                    <VerificationStatusBadge status={allocation.dispatchVerificationStatus} />
+                  )}
+                </div>
                 <div className="row g-2">
                   <div className="col-md-6">
                     <strong>Planned Pickup:</strong> {formatDateTime(allocation.dispatchPlannedPickupAt)}
@@ -116,6 +122,17 @@ export default function PartnerAllocationDetails() {
                   <div className="col-md-6">
                     <strong>Planned Delivery:</strong> {formatDateTime(allocation.dispatchPlannedDeliveryAt)}
                   </div>
+                  <div className="col-md-6">
+                    <strong>Actual Pickup:</strong> {formatDateTime(allocation.dispatchPickedUpAt)}
+                  </div>
+                  <div className="col-md-6">
+                    <strong>Actual Delivery:</strong> {formatDateTime(allocation.dispatchDeliveredAt)}
+                  </div>
+                  {allocation.dispatchConfirmedAt && (
+                    <div className="col-12 text-success">
+                      <strong>Verified Contribution Confirmed At:</strong> {formatDateTime(allocation.dispatchConfirmedAt)}
+                    </div>
+                  )}
                   {allocation.dispatchRemarks && (
                     <div className="col-12">
                       <strong>Handover Instructions:</strong> {allocation.dispatchRemarks}

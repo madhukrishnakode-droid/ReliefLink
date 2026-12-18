@@ -165,32 +165,39 @@ final class DispatchSupport {
 		ResourceOffer offer = allocation.getOffer();
 		PartnerOrganization partner = offer.getPartner();
 		User volunteer = task.getVolunteer();
+		var proof = task.getDeliveryProof();
 
-		return new DispatchResponse(
-			task.getId(),
-			allocation.getId(),
-			need.getId(),
-			offer.getId(),
-			volunteer != null ? volunteer.getId() : null,
-			volunteer != null ? volunteer.getName() : null,
-			offer.getResourceName(),
-			need.getCategory(),
-			allocation.getAllocatedQty(),
-			need.getUnit(),
-			partner != null ? partner.getId() : null,
-			partner != null ? partner.getName() : null,
-			offer.getArea(),
-			need.getArea(),
-			need.getUrgency(),
-			task.getPlannedPickupAt(),
-			effectiveDeliveryDeadline(task),
-			task.getStatus(),
-			isOverdue(task, now),
-			task.getAssignedAt(),
-			task.getAcceptedAt(),
-			task.getCreatedAt(),
-			task.getUpdatedAt()
-		);
+		DispatchResponse dto = new DispatchResponse();
+		dto.setId(task.getId());
+		dto.setAllocationId(allocation.getId());
+		dto.setNeedId(need.getId());
+		dto.setOfferId(offer.getId());
+		dto.setVolunteerId(volunteer != null ? volunteer.getId() : null);
+		dto.setVolunteerName(volunteer != null ? volunteer.getName() : null);
+		dto.setResourceName(offer.getResourceName());
+		dto.setCategory(need.getCategory());
+		dto.setAllocatedQty(allocation.getAllocatedQty());
+		dto.setUnit(need.getUnit());
+		dto.setPartnerId(partner != null ? partner.getId() : null);
+		dto.setPartnerName(partner != null ? partner.getName() : null);
+		dto.setPickupArea(offer.getArea());
+		dto.setDeliveryArea(need.getArea());
+		dto.setNeedUrgency(need.getUrgency());
+		dto.setPlannedPickupAt(task.getPlannedPickupAt());
+		dto.setPlannedDeliveryAt(effectiveDeliveryDeadline(task));
+		dto.setStatus(task.getStatus());
+		dto.setOverdue(isOverdue(task, now));
+		dto.setAssignedAt(task.getAssignedAt());
+		dto.setAcceptedAt(task.getAcceptedAt());
+		dto.setPickedUpAt(task.getPickedUpAt());
+		dto.setDeliveredAt(task.getDeliveredAt());
+		dto.setReportedDeliveredQty(task.getReportedDeliveredQty());
+		dto.setVerificationStatus(proof != null ? proof.getVerificationStatus() : null);
+		dto.setHasDiscrepancy(task.isHasDiscrepancy());
+		dto.setConfirmedAt(proof != null ? proof.getConfirmedAt() : null);
+		dto.setCreatedAt(task.getCreatedAt());
+		dto.setUpdatedAt(task.getUpdatedAt());
+		return dto;
 	}
 
 	static DispatchDetailsDTO toDetailsDTO(
@@ -205,56 +212,93 @@ final class DispatchSupport {
 		User volunteer = task.getVolunteer();
 		User assignedBy = task.getAssignedBy();
 		User cancelledBy = task.getCancelledBy();
+		var proof = task.getDeliveryProof();
 
-		return new DispatchDetailsDTO(
-			task.getId(),
-			task.getStatus(),
-			isOverdue(task, now),
-			task.getRemarks(),
-			allocation.getId(),
-			allocation.getStatus(),
-			allocation.getAllocatedQty(),
-			need.getUnit(),
-			need.getId(),
-			need.getCategory(),
-			need.getUrgency(),
-			need.getArea(),
-			need.getHouseholdSizeBand(),
-			need.getValidUntil(),
-			need.getStatus(),
-			offer.getId(),
-			offer.getResourceName(),
-			offer.getCategory(),
-			offer.getArea(),
-			offer.getAvailableFrom(),
-			offer.getAvailableUntil(),
-			offer.getStatus(),
-			partner != null ? partner.getId() : null,
-			partner != null ? partner.getName() : null,
-			partner != null ? partner.getVerificationStatus() : null,
-			partner != null ? partner.getContactPerson() : null,
-			partner != null ? partner.getContactNumber() : null,
-			volunteer != null ? volunteer.getId() : null,
-			volunteer != null ? volunteer.getName() : null,
-			volunteer != null ? volunteer.getEmail() : null,
-			volunteerView || assignedBy == null ? null : assignedBy.getId(),
-			assignedBy != null ? assignedBy.getName() : null,
-			volunteerView || assignedBy == null ? null : assignedBy.getEmail(),
-			task.getAssignedAt(),
-			task.getPlannedPickupAt(),
-			effectiveDeliveryDeadline(task),
-			task.getAcceptedAt(),
-			task.getDeclinedAt(),
-			task.getDeclineReason(),
-			task.getPickedUpAt(),
-			task.getDeliveredAt(),
-			volunteerView || cancelledBy == null ? null : cancelledBy.getId(),
-			cancelledBy != null ? cancelledBy.getName() : null,
-			task.getCancelledAt(),
-			task.getCancellationReason(),
-			task.getCreatedAt(),
-			task.getUpdatedAt(),
-			history
-		);
+		DispatchDetailsDTO dto = new DispatchDetailsDTO();
+		dto.setId(task.getId());
+		dto.setStatus(task.getStatus());
+		dto.setOverdue(isOverdue(task, now));
+		dto.setRemarks(task.getRemarks());
+		dto.setAllocationId(allocation.getId());
+		dto.setAllocationStatus(allocation.getStatus());
+		dto.setAllocatedQty(allocation.getAllocatedQty());
+		dto.setUnit(need.getUnit());
+		dto.setNeedId(need.getId());
+		dto.setNeedCategory(need.getCategory());
+		dto.setNeedUrgency(need.getUrgency());
+		dto.setDeliveryArea(need.getArea());
+		dto.setNeedHouseholdSizeBand(need.getHouseholdSizeBand());
+		dto.setNeedValidUntil(need.getValidUntil());
+		dto.setNeedStatus(need.getStatus());
+		dto.setOfferId(offer.getId());
+		dto.setResourceName(offer.getResourceName());
+		dto.setOfferCategory(offer.getCategory());
+		dto.setPickupArea(offer.getArea());
+		dto.setOfferAvailableFrom(offer.getAvailableFrom());
+		dto.setOfferAvailableUntil(offer.getAvailableUntil());
+		dto.setOfferStatus(offer.getStatus());
+		dto.setPartnerId(partner != null ? partner.getId() : null);
+		dto.setPartnerName(partner != null ? partner.getName() : null);
+		dto.setPartnerVerificationStatus(partner != null ? partner.getVerificationStatus() : null);
+		dto.setPartnerContactPerson(partner != null ? partner.getContactPerson() : null);
+		dto.setPartnerContactNumber(partner != null ? partner.getContactNumber() : null);
+		dto.setVolunteerId(volunteer != null ? volunteer.getId() : null);
+		dto.setVolunteerName(volunteer != null ? volunteer.getName() : null);
+		dto.setVolunteerEmail(volunteer != null ? volunteer.getEmail() : null);
+		dto.setAssignedById(volunteerView || assignedBy == null ? null : assignedBy.getId());
+		dto.setAssignedByName(assignedBy != null ? assignedBy.getName() : null);
+		dto.setAssignedByEmail(volunteerView || assignedBy == null ? null : assignedBy.getEmail());
+		dto.setAssignedAt(task.getAssignedAt());
+		dto.setPlannedPickupAt(task.getPlannedPickupAt());
+		dto.setPlannedDeliveryAt(effectiveDeliveryDeadline(task));
+		dto.setAcceptedAt(task.getAcceptedAt());
+		dto.setDeclinedAt(task.getDeclinedAt());
+		dto.setDeclineReason(task.getDeclineReason());
+		dto.setPickedUpAt(task.getPickedUpAt());
+		dto.setPickupRemarks(task.getPickupRemarks());
+		dto.setDeliveredAt(task.getDeliveredAt());
+		dto.setReportedDeliveredQty(task.getReportedDeliveredQty());
+		dto.setDeliveryRemarks(task.getDeliveryRemarks());
+		dto.setHasDiscrepancy(task.isHasDiscrepancy());
+		dto.setDiscrepancyResolved(task.isDiscrepancyResolved());
+		dto.setDiscrepancyType(task.getDiscrepancyType());
+		dto.setDiscrepancyActualQty(task.getDiscrepancyActualQty());
+		dto.setDiscrepancyRemarks(task.getDiscrepancyRemarks());
+		dto.setDiscrepancyReportedAt(task.getDiscrepancyReportedAt());
+		if (proof != null) {
+			dto.setVerificationStatus(proof.getVerificationStatus());
+			dto.setVerificationMethod(proof.getVerificationMethod());
+			dto.setHasActiveAcknowledgementCode(
+				proof.getAcknowledgementCodeHash() != null
+				&& proof.getAcknowledgementUsedAt() == null
+				&& proof.getAcknowledgementExpiresAt() != null
+				&& proof.getAcknowledgementExpiresAt().isAfter(now)
+			);
+			dto.setAcknowledgementIssuedAt(volunteerView ? null : proof.getAcknowledgementIssuedAt());
+			dto.setAcknowledgementExpiresAt(volunteerView ? null : proof.getAcknowledgementExpiresAt());
+			dto.setAcknowledgementUsedAt(proof.getAcknowledgementUsedAt());
+			dto.setAcknowledgementAttemptCount(proof.getAcknowledgementAttemptCount());
+			dto.setProofUrl(proof.getProofUrl());
+			dto.setEvidenceFileName(proof.getEvidenceFileName());
+			dto.setAcknowledgementNotes(proof.getAcknowledgementNotes());
+			dto.setProofRemarks(proof.getRemarks());
+			dto.setReviewRequestReason(proof.getReviewRequestReason());
+			dto.setSubmittedByName(proof.getSubmittedBy() != null ? proof.getSubmittedBy().getName() : null);
+			dto.setSubmittedAt(proof.getSubmittedAt());
+			dto.setReviewedByName(proof.getReviewedBy() != null ? proof.getReviewedBy().getName() : null);
+			dto.setReviewedAt(proof.getReviewedAt());
+			dto.setRejectionReason(proof.getRejectionReason());
+			dto.setReviewRemarks(proof.getReviewRemarks());
+			dto.setConfirmedByName(proof.getConfirmedBy() != null ? proof.getConfirmedBy().getName() : null);
+			dto.setConfirmedAt(proof.getConfirmedAt());
+		}
+		dto.setCancelledById(volunteerView || cancelledBy == null ? null : cancelledBy.getId());
+		dto.setCancelledByName(cancelledBy != null ? cancelledBy.getName() : null);
+		dto.setCancelledAt(task.getCancelledAt());
+		dto.setCancellationReason(task.getCancellationReason());
+		dto.setCreatedAt(task.getCreatedAt());
+		dto.setUpdatedAt(task.getUpdatedAt());
+		dto.setAuditHistory(history);
+		return dto;
 	}
 }
