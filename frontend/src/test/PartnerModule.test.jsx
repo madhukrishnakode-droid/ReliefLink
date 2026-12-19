@@ -55,6 +55,9 @@ describe('ReliefLink Partner Organization Management Frontend', () => {
       email: 'partner@relieflink.org',
       role: 'PARTNER'
     });
+    const certFile = new File(['%PDF-1.4\n%EOF'], 'hope-ngo-cert.pdf', {
+      type: 'application/pdf'
+    });
     const createdOrg = {
       id: 11,
       name: 'Hope Relief NGO',
@@ -62,6 +65,9 @@ describe('ReliefLink Partner Organization Management Frontend', () => {
       contactPerson: 'Asha Rao',
       contactNumber: '+91 9876543210',
       serviceArea: 'Coastal Zone',
+      certificateNumber: 'NGO-2026-101',
+      certificateFileName: 'hope-ngo-cert.pdf',
+      hasCertificate: true,
       verificationStatus: 'PENDING',
       createdAt: '2026-12-18T09:30:00'
     };
@@ -73,6 +79,8 @@ describe('ReliefLink Partner Organization Management Frontend', () => {
     expect(await screen.findByText(/register partner organization/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /register organization/i }));
     expect(await screen.findByText(/organization name is required/i)).toBeInTheDocument();
+    expect(screen.getByText(/ngo registration \/ certificate number is required/i)).toBeInTheDocument();
+    expect(screen.getByText(/issued ngo certificate file .* is required/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/organization name/i), {
       target: { value: 'Hope Relief NGO' }
@@ -86,20 +94,32 @@ describe('ReliefLink Partner Organization Management Frontend', () => {
     fireEvent.change(screen.getByLabelText(/service area/i), {
       target: { value: 'Coastal Zone' }
     });
+    fireEvent.change(screen.getByLabelText(/ngo certificate number/i), {
+      target: { value: 'NGO-2026-101' }
+    });
+    fireEvent.change(screen.getByLabelText(/issued ngo certificate/i), {
+      target: { files: [certFile] }
+    });
     fireEvent.click(screen.getByRole('button', { name: /register organization/i }));
 
     await waitFor(() => {
-      expect(partnerApi.registerOrganization).toHaveBeenCalledWith({
-        name: 'Hope Relief NGO',
-        type: 'NGO',
-        contactPerson: 'Asha Rao',
-        contactNumber: '+91 9876543210',
-        serviceArea: 'Coastal Zone'
-      });
+      expect(partnerApi.registerOrganization).toHaveBeenCalledWith(
+        {
+          name: 'Hope Relief NGO',
+          type: 'NGO',
+          contactPerson: 'Asha Rao',
+          contactNumber: '+91 9876543210',
+          serviceArea: 'Coastal Zone',
+          certificateNumber: 'NGO-2026-101'
+        },
+        certFile
+      );
     });
 
-    expect(await screen.findByText(/awaiting coordinator review/i)).toBeInTheDocument();
+    expect(await screen.findByText(/awaiting administrator review/i)).toBeInTheDocument();
     expect(screen.getByTestId('verification-status-badge')).toHaveTextContent('PENDING');
+    expect(screen.getByText('NGO-2026-101')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /view certificate/i })).toBeInTheDocument();
   });
 
   it('displays REJECTED organization reason, allows edit, and resubmits to PENDING', async () => {
@@ -273,6 +293,9 @@ describe('ReliefLink Partner Organization Management Frontend', () => {
       contactPerson: 'Neha',
       contactNumber: '9876543210',
       serviceArea: 'Harbor Ward',
+      certificateNumber: 'NGO-HW-44',
+      certificateFileName: 'harbor-cert.pdf',
+      hasCertificate: true,
       accountOwnerName: 'Neha',
       accountOwnerEmail: 'neha@relieflink.org',
       verificationStatus: 'PENDING',
@@ -290,6 +313,8 @@ describe('ReliefLink Partner Organization Management Frontend', () => {
     renderApp(['/admin/organizations/30']);
 
     expect(await screen.findByText('Harbor Care')).toBeInTheDocument();
+    expect(screen.getByText('NGO-HW-44')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /view issued certificate/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /reject application/i }));
     expect(await screen.findByText(/rejection reason is required/i)).toBeInTheDocument();
 

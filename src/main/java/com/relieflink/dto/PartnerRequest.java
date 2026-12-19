@@ -37,4 +37,20 @@ public class PartnerRequest {
 	@NotBlank(message = "Service area is required.")
 	@Size(max = 160, message = "Service area must not exceed 160 characters.")
 	private String serviceArea;
+
+	@Size(max = 120, message = "Certificate number must not exceed 120 characters.")
+	private String certificateNumber;
+
+	public PartnerRequest(
+			String name,
+			String type,
+			String contactPerson,
+			String contactNumber,
+			String serviceArea) {
+		this.name = name;
+		this.type = type;
+		this.contactPerson = contactPerson;
+		this.contactNumber = contactNumber;
+		this.serviceArea = serviceArea;
+	}
 }

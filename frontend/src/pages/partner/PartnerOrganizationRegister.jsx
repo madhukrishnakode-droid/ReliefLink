@@ -9,7 +9,7 @@ export default function PartnerOrganizationRegister() {
   const [apiError, setApiError] = useState('');
   const [serverFieldErrors, setServerFieldErrors] = useState({});
 
-  const handleSubmit = async (payload) => {
+  const handleSubmit = async (payload, certificateFile = null) => {
     if (submitting) {
       return;
     }
@@ -19,12 +19,12 @@ export default function PartnerOrganizationRegister() {
     setServerFieldErrors({});
 
     try {
-      await registerOrganization(payload);
+      await registerOrganization(payload, certificateFile);
       navigate('/partner/organization', {
         replace: true,
         state: {
           message:
-            'Organization registered successfully and submitted for administrator verification.'
+            'Organization registered successfully with PENDING status and submitted with your NGO certificate for administrator verification.'
         }
       });
     } catch (error) {
@@ -53,8 +53,10 @@ export default function PartnerOrganizationRegister() {
             </div>
 
             <div className="alert alert-info small" role="note">
-              Your organization must be reviewed and verified by an administrator before your
-              account becomes eligible to publish resource offers.
+              Submit your organization details and issued NGO registration certificate (PDF, PNG, or
+              JPG). Your status starts as <strong>PENDING</strong>—you can sign in to view your
+              status, and publishing resource offers unlocks only after an Administrator verifies your
+              organization.
             </div>
 
             {apiError && (
@@ -66,6 +68,9 @@ export default function PartnerOrganizationRegister() {
             <OrganizationForm
               submitLabel="Register Organization"
               submitting={submitting}
+              requireCertificate
+              requireCertificateFile
+              showCertificateUpload
               serverFieldErrors={serverFieldErrors}
               onSubmit={handleSubmit}
               onCancel={() => navigate('/partner/organization')}

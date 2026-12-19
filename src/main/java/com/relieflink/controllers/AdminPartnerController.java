@@ -1,6 +1,11 @@
 package com.relieflink.controllers;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -13,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.relieflink.dto.PagedResponse;
+import com.relieflink.dto.PartnerCertificateResource;
 import com.relieflink.dto.PartnerDetailsDTO;
 import com.relieflink.dto.PartnerRejectionRequest;
 import com.relieflink.dto.PartnerVerificationRequest;
@@ -46,6 +52,19 @@ public class AdminPartnerController {
 	@GetMapping("/{id}")
 	public ResponseEntity<PartnerDetailsDTO> getOrganizationById(@PathVariable Long id) {
 		return ResponseEntity.ok(partnerVerificationService.getOrganizationById(id));
+	}
+
+	@GetMapping("/{id}/certificate")
+	public ResponseEntity<byte[]> downloadOrganizationCertificate(@PathVariable Long id) {
+		PartnerCertificateResource resource = partnerVerificationService.getOrganizationCertificate(id);
+		HttpHeaders headers = new HttpHeaders();
+		headers.setContentType(MediaType.parseMediaType(resource.contentType()));
+		headers.setContentDisposition(
+			ContentDisposition.inline().filename(resource.fileName()).build()
+		);
+		headers.setCacheControl(CacheControl.noStore());
+		headers.set("X-Content-Type-Options", "nosniff");
+		return new ResponseEntity<>(resource.content(), headers, HttpStatus.OK);
 	}
 
 	@PatchMapping("/{id}/approve")

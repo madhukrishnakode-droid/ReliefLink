@@ -94,6 +94,23 @@ public class PartnerOrganization {
 	@Column(name = "service_area", nullable = false, length = 160)
 	private String serviceArea;
 
+	@Size(max = 120)
+	@Column(name = "certificate_number", length = 120)
+	private String certificateNumber;
+
+	@Size(max = 255)
+	@Column(name = "certificate_file_name", length = 255)
+	private String certificateFileName;
+
+	@Size(max = 100)
+	@Column(name = "certificate_content_type", length = 100)
+	private String certificateContentType;
+
+	@JsonIgnore
+	@Size(max = 500)
+	@Column(name = "certificate_storage_path", length = 500)
+	private String certificateStoragePath;
+
 	@NotNull
 	@Enumerated(EnumType.STRING)
 	@Column(name = "verification_status", nullable = false, length = 20)

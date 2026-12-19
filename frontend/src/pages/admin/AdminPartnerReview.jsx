@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   approveAdminOrganization,
+  fetchAdminPartnerCertificateBlob,
   getAdminOrganizationById,
   rejectAdminOrganization
 } from '../../api/adminApi';
@@ -73,6 +74,16 @@ export default function AdminPartnerReview() {
     }
   };
 
+  const handleViewCertificate = async () => {
+    setApiError('');
+    try {
+      const { url } = await fetchAdminPartnerCertificateBlob(id);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (error) {
+      setApiError(error?.response?.data?.message || 'Unable to load NGO certificate file.');
+    }
+  };
+
   if (loading) {
     return (
       <div className="card shadow-sm border-0">
@@ -130,6 +141,27 @@ export default function AdminPartnerReview() {
               </div>
               <div className="col-sm-6">
                 <strong>Submitted:</strong> {formatDateTime(organization.createdAt)}
+              </div>
+              <div className="col-sm-6">
+                <strong>NGO Certificate Number:</strong>{' '}
+                {organization.certificateNumber || 'Not provided'}
+              </div>
+              <div className="col-sm-6">
+                <strong>Issued Certificate:</strong>{' '}
+                {organization.hasCertificate ? (
+                  <>
+                    <span>{organization.certificateFileName}</span>{' '}
+                    <button
+                      type="button"
+                      className="btn btn-outline-primary btn-sm py-0 px-2 ms-1"
+                      onClick={handleViewCertificate}
+                    >
+                      View Issued Certificate
+                    </button>
+                  </>
+                ) : (
+                  <span className="text-muted">Not uploaded</span>
+                )}
               </div>
               {organization.verifiedAt && (
                 <div className="col-sm-6">

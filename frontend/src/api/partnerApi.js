@@ -1,6 +1,18 @@
 import axiosInstance from './axiosInstance';
 
-export async function registerOrganization(payload) {
+export async function registerOrganization(payload, certificateFile = null) {
+  if (certificateFile) {
+    const formData = new FormData();
+    formData.append(
+      'data',
+      new Blob([JSON.stringify(payload)], { type: 'application/json' })
+    );
+    formData.append('certificate', certificateFile);
+    const response = await axiosInstance.post('/api/partners', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+    return response.data;
+  }
   const response = await axiosInstance.post('/api/partners', payload);
   return response.data;
 }
@@ -13,6 +25,28 @@ export async function getMyOrganization() {
 export async function updateMyOrganization(payload) {
   const response = await axiosInstance.put('/api/partners/me', payload);
   return response.data;
+}
+
+export async function uploadMyCertificate(certificateFile, certificateNumber = '') {
+  const formData = new FormData();
+  if (certificateNumber?.trim()) {
+    formData.append('certificateNumber', certificateNumber.trim());
+  }
+  formData.append('certificate', certificateFile);
+  const response = await axiosInstance.post('/api/partners/me/certificate', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  });
+  return response.data;
+}
+
+export async function fetchMyCertificateBlob() {
+  const response = await axiosInstance.get('/api/partners/me/certificate', {
+    responseType: 'blob'
+  });
+  return {
+    url: URL.createObjectURL(response.data),
+    contentType: response.data.type
+  };
 }
 
 export async function resubmitOrganization() {

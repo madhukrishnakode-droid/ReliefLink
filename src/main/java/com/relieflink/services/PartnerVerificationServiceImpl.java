@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.relieflink.dto.AuditEventDTO;
 import com.relieflink.dto.PagedResponse;
+import com.relieflink.dto.PartnerCertificateResource;
 import com.relieflink.dto.PartnerDetailsDTO;
 import com.relieflink.dto.PartnerRejectionRequest;
 import com.relieflink.dto.PartnerVerificationRequest;
@@ -55,6 +57,9 @@ public class PartnerVerificationServiceImpl implements PartnerVerificationServic
 
 	@Autowired
 	private NotificationRecipientService recipientService;
+
+	@Value("${app.certificates.storage-dir:./uploads/partner-certificates}")
+	private String certificateStorageDir;
 
 	@Override
 	@Transactional(readOnly = true)
@@ -128,6 +133,14 @@ public class PartnerVerificationServiceImpl implements PartnerVerificationServic
 			);
 		}
 		return PartnerValidationSupport.toPartnerDetailsDTO(organization, null);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public PartnerCertificateResource getOrganizationCertificate(Long id) {
+		PartnerOrganization organization = partnerRepo.findById(id)
+			.orElseThrow(() -> new ResourceNotFoundException("Partner organization not found with id: " + id));
+		return PartnerValidationSupport.loadCertificateResource(organization, certificateStorageDir);
 	}
 
 	@Override

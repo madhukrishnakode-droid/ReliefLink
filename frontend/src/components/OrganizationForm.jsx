@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import { ORGANIZATION_TYPES } from '../utils/constants';
 
 const CONTACT_NUMBER_PATTERN = /^\+?[0-9\s()-]{7,20}$/;
+const MAX_CERT_BYTES = 5 * 1024 * 1024;
+const ALLOWED_CERT_EXTENSIONS = ['.pdf', '.png', '.jpg', '.jpeg'];
 
-export function validateOrganizationForm(values) {
+export function validateOrganizationForm(values, options = {}) {
+  const { requireCertificate = false, requireCertificateFile = false, certificateFile = null } = options;
   const errors = {};
   if (!values.name?.trim()) {
     errors.name = 'Organization name is required.';
@@ -35,6 +38,24 @@ export function validateOrganizationForm(values) {
     errors.serviceArea = 'Service area must not exceed 160 characters.';
   }
 
+  if (requireCertificate && !values.certificateNumber?.trim()) {
+    errors.certificateNumber = 'NGO registration / certificate number is required.';
+  } else if (values.certificateNumber && values.certificateNumber.trim().length > 120) {
+    errors.certificateNumber = 'Certificate number must not exceed 120 characters.';
+  }
+
+  if (requireCertificateFile && !certificateFile) {
+    errors.certificateFile = 'Issued NGO certificate file (PDF, PNG, or JPG) is required.';
+  } else if (certificateFile) {
+    const fileName = (certificateFile.name || '').toLowerCase();
+    const validExt = ALLOWED_CERT_EXTENSIONS.some((ext) => fileName.endsWith(ext));
+    if (!validExt) {
+      errors.certificateFile = 'Certificate must be a PDF, PNG, or JPG file.';
+    } else if (certificateFile.size > MAX_CERT_BYTES) {
+      errors.certificateFile = 'Certificate file must not exceed 5 MB.';
+    }
+  }
+
   return errors;
 }
 
@@ -43,6 +64,9 @@ export default function OrganizationForm({
   submitLabel = 'Submit',
   submitting = false,
   lockIdentityFields = false,
+  requireCertificate = false,
+  requireCertificateFile = false,
+  showCertificateUpload = false,
   serverFieldErrors = {},
   onSubmit,
   onCancel
@@ -52,8 +76,10 @@ export default function OrganizationForm({
     type: initialValues?.type || ORGANIZATION_TYPES[0],
     contactPerson: initialValues?.contactPerson || '',
     contactNumber: initialValues?.contactNumber || '',
-    serviceArea: initialValues?.serviceArea || ''
+    serviceArea: initialValues?.serviceArea || '',
+    certificateNumber: initialValues?.certificateNumber || ''
   });
+  const [certificateFile, setCertificateFile] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
@@ -62,8 +88,10 @@ export default function OrganizationForm({
       type: initialValues?.type || ORGANIZATION_TYPES[0],
       contactPerson: initialValues?.contactPerson || '',
       contactNumber: initialValues?.contactNumber || '',
-      serviceArea: initialValues?.serviceArea || ''
+      serviceArea: initialValues?.serviceArea || '',
+      certificateNumber: initialValues?.certificateNumber || ''
     });
+    setCertificateFile(null);
   }, [initialValues]);
 
   useEffect(() => {
@@ -77,25 +105,43 @@ export default function OrganizationForm({
     setFormValues((prev) => ({ ...prev, [field]: value }));
   };
 
+  const handleFileChange = (event) => {
+    const file = event.target.files?.[0] || null;
+    setCertificateFile(file);
+    setFieldErrors((prev) => ({ ...prev, certificateFile: '' }));
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
     if (submitting) {
       return;
     }
 
-    const errors = validateOrganizationForm(formValues);
+    const errors = validateOrganizationForm(formValues, {
+      requireCertificate,
+      requireCertificateFile,
+      certificateFile
+    });
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
       return;
     }
 
-    onSubmit({
+    const cleanedPayload = {
       name: formValues.name.trim(),
       type: formValues.type,
       contactPerson: formValues.contactPerson.trim(),
       contactNumber: formValues.contactNumber.trim(),
       serviceArea: formValues.serviceArea.trim()
-    });
+    };
+    if (formValues.certificateNumber?.trim()) {
+      cleanedPayload.certificateNumber = formValues.certificateNumber.trim();
+    }
+    if (certificateFile) {
+      onSubmit(cleanedPayload, certificateFile);
+    } else {
+      onSubmit(cleanedPayload);
+    }
   };
 
   return (
@@ -198,6 +244,48 @@ export default function OrganizationForm({
           <div className="invalid-feedback">{fieldErrors.serviceArea}</div>
         )}
       </div>
+
+      {(requireCertificate || showCertificateUpload || formValues.certificateNumber) && (
+        <div className="row">
+          <div className="col-md-6 mb-3">
+            <label htmlFor="org-certificate-number" className="form-label">
+              NGO Certificate Number
+            </label>
+            <input
+              id="org-certificate-number"
+              type="text"
+              className={`form-control ${fieldErrors.certificateNumber ? 'is-invalid' : ''}`}
+              value={formValues.certificateNumber}
+              onChange={handleChange('certificateNumber')}
+              disabled={submitting || lockIdentityFields}
+              placeholder="e.g., NGO-REG-2026-001"
+            />
+            {fieldErrors.certificateNumber && (
+              <div className="invalid-feedback">{fieldErrors.certificateNumber}</div>
+            )}
+          </div>
+
+          {showCertificateUpload && !lockIdentityFields && (
+            <div className="col-md-6 mb-3">
+              <label htmlFor="org-certificate-file" className="form-label">
+                Issued NGO Certificate (PDF, PNG, JPG)
+              </label>
+              <input
+                id="org-certificate-file"
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                className={`form-control ${fieldErrors.certificateFile ? 'is-invalid' : ''}`}
+                onChange={handleFileChange}
+                disabled={submitting}
+              />
+              {fieldErrors.certificateFile && (
+                <div className="invalid-feedback">{fieldErrors.certificateFile}</div>
+              )}
+              <div className="form-text">Maximum file size: 5 MB.</div>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="d-flex gap-2">
         <button type="submit" className="btn btn-primary" disabled={submitting}>

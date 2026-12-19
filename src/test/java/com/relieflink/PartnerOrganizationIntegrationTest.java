@@ -18,12 +18,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -511,6 +513,92 @@ class PartnerOrganizationIntegrationTest {
 			.andExpect(status().isForbidden());
 		mockMvc.perform(get("/api/coordinator/partners"))
 			.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void partnerMultipartRegistrationWithNgoCertificateBlocksOffersUntilAdminApproves() throws Exception {
+		byte[] validPdfBytes = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF"
+			.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		String dataJson = objectMapper.writeValueAsString(Map.of(
+			"name", "Cert Aid NGO",
+			"type", "NGO",
+			"contactPerson", "Kiran Verma",
+			"contactNumber", "9876543210",
+			"serviceArea", "Harbor District",
+			"certificateNumber", "NGO-IND-2026-884"
+		));
+		MockMultipartFile dataPart = new MockMultipartFile(
+			"data", "", MediaType.APPLICATION_JSON_VALUE,
+			dataJson.getBytes(java.nio.charset.StandardCharsets.UTF_8)
+		);
+		MockMultipartFile invalidFile = new MockMultipartFile(
+			"certificate", "notes.txt", MediaType.TEXT_PLAIN_VALUE,
+			"plain text".getBytes(java.nio.charset.StandardCharsets.UTF_8)
+		);
+
+		mockMvc.perform(MockMvcRequestBuilders.multipart("/api/partners")
+				.file(dataPart)
+				.file(invalidFile)
+				.header("Authorization", "Bearer " + partnerToken))
+			.andExpect(status().isUnsupportedMediaType());
+
+		MockMultipartFile pdfFile = new MockMultipartFile(
+			"certificate", "ngo-cert.pdf", MediaType.APPLICATION_PDF_VALUE, validPdfBytes
+		);
+		MvcResult regResult = mockMvc.perform(MockMvcRequestBuilders.multipart("/api/partners")
+				.file(dataPart)
+				.file(pdfFile)
+				.header("Authorization", "Bearer " + partnerToken))
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.name").value("Cert Aid NGO"))
+			.andExpect(jsonPath("$.certificateNumber").value("NGO-REG".equals("NGO-IND-2026-884") ? "" : "NGO-IND-2026-884"))
+			.andExpect(jsonPath("$.certificateFileName").value("ngo-cert.pdf"))
+			.andExpect(jsonPath("$.hasCertificate").value(true))
+			.andExpect(jsonPath("$.certificateStoragePath").doesNotExist())
+			.andExpect(jsonPath("$.verificationStatus").value("PENDING"))
+			.andReturn();
+
+		long orgId = objectMapper.readTree(regResult.getResponse().getContentAsString()).get("id").asLong();
+
+		// Partner can sign in and download own certificate, but cannot publish offers while PENDING
+		mockMvc.perform(get("/api/partners/me/certificate")
+				.header("Authorization", "Bearer " + partnerToken))
+			.andExpect(status().isOk());
+
+		String offerPayload = objectMapper.writeValueAsString(Map.of(
+			"resourceName", "Dry Rations",
+			"category", "FOOD",
+			"quantity", 50,
+			"unit", "KG",
+			"area", "Harbor District",
+			"availableFrom", java.time.LocalDateTime.now().minusHours(1).withNano(0).toString(),
+			"availableUntil", java.time.LocalDateTime.now().plusDays(5).withNano(0).toString()
+		));
+		mockMvc.perform(post("/api/partner/offers")
+				.header("Authorization", "Bearer " + partnerToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(offerPayload))
+			.andExpect(status().isForbidden());
+
+		// Admin downloads certificate and approves -> offer creation succeeds
+		MvcResult adminDownload = mockMvc.perform(get("/api/admin/partners/" + orgId + "/certificate")
+				.header("Authorization", "Bearer " + adminToken))
+			.andExpect(status().isOk())
+			.andReturn();
+		assertThat(adminDownload.getResponse().getContentAsByteArray()).isEqualTo(validPdfBytes);
+
+		mockMvc.perform(patch("/api/admin/partners/" + orgId + "/approve")
+				.header("Authorization", "Bearer " + adminToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"remarks\":\"NGO certificate verified\"}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.verificationStatus").value("VERIFIED"));
+
+		mockMvc.perform(post("/api/partner/offers")
+				.header("Authorization", "Bearer " + partnerToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(offerPayload))
+			.andExpect(status().isCreated());
 	}
 
 	private long registerPartnerOrg(String token, String name, String type, String area) throws Exception {

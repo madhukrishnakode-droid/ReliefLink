@@ -235,7 +235,15 @@ export default function AdminOrganizationsPage() {
               <tbody>
                 {organizations.map((org) => (
                   <tr key={org.id}>
-                    <td className="fw-semibold">{org.name}</td>
+                    <td>
+                      <div className="fw-semibold">{org.name}</div>
+                      {org.certificateNumber && (
+                        <div className="small text-muted">
+                          Cert #{org.certificateNumber}
+                          {org.hasCertificate ? ' • File attached' : ''}
+                        </div>
+                      )}
+                    </td>
                     <td className="small">{org.type}</td>
                     <td className="small">{org.serviceArea}</td>
                     <td className="small text-muted">

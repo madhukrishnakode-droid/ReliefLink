@@ -1,6 +1,7 @@
 package com.relieflink.services;
 
 import com.relieflink.dto.PagedResponse;
+import com.relieflink.dto.PartnerCertificateResource;
 import com.relieflink.dto.PartnerDetailsDTO;
 import com.relieflink.dto.PartnerRejectionRequest;
 import com.relieflink.dto.PartnerVerificationRequest;
@@ -37,4 +38,6 @@ public interface PartnerVerificationService {
 	PartnerDetailsDTO rejectOrganization(Long id, String adminEmail, PartnerRejectionRequest request);
 
 	PartnerOrganization requireVerifiedPartner(String partnerEmail);
+
+	PartnerCertificateResource getOrganizationCertificate(Long id);
 }

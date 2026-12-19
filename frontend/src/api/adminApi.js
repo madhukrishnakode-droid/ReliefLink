@@ -92,3 +92,13 @@ export async function rejectAdminOrganization(id, reason) {
   });
   return response.data;
 }
+
+export async function fetchAdminPartnerCertificateBlob(id) {
+  const response = await axiosInstance.get(`/api/admin/partners/${id}/certificate`, {
+    responseType: 'blob'
+  });
+  return {
+    url: URL.createObjectURL(response.data),
+    contentType: response.data.type
+  };
+}

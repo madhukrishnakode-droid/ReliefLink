@@ -24,6 +24,10 @@ public class PartnerDetailsDTO {
 	private String contactPerson;
 	private String contactNumber;
 	private String serviceArea;
+	private String certificateNumber;
+	private String certificateFileName;
+	private String certificateContentType;
+	private boolean hasCertificate;
 	private VerificationStatus verificationStatus;
 	private String verificationRemarks;
 	private LocalDateTime verifiedAt;

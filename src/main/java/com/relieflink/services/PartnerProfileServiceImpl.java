@@ -1,11 +1,14 @@
 package com.relieflink.services;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import com.relieflink.dto.PartnerCertificateResource;
 import com.relieflink.dto.PartnerRequest;
 import com.relieflink.dto.PartnerResponse;
 import com.relieflink.exceptions.BadRequestException;
@@ -38,11 +41,44 @@ public class PartnerProfileServiceImpl implements PartnerProfileService {
 	@Autowired
 	private NotificationRecipientService recipientService;
 
+	@Value("${app.certificates.storage-dir:./uploads/partner-certificates}")
+	private String certificateStorageDir;
+
+	@Value("${app.certificates.max-file-bytes:5242880}")
+	private long maxCertificateBytes;
+
 	@Override
 	@Transactional
 	public PartnerResponse registerOrganization(String userEmail, PartnerRequest request) {
+		return registerOrganizationInternal(userEmail, request, null, false);
+	}
+
+	@Override
+	@Transactional
+	public PartnerResponse registerOrganization(
+			String userEmail,
+			PartnerRequest request,
+			MultipartFile certificateFile) {
+		return registerOrganizationInternal(userEmail, request, certificateFile, true);
+	}
+
+	private PartnerResponse registerOrganizationInternal(
+			String userEmail,
+			PartnerRequest request,
+			MultipartFile certificateFile,
+			boolean requireCertificate) {
 		User partnerUser = loadPartnerUser(userEmail);
 		PartnerValidationSupport.validateRequestFields(request);
+
+		String certificateNumber = PartnerValidationSupport.normalizeCertificateNumber(
+			request.getCertificateNumber(), requireCertificate
+		);
+		PartnerValidationSupport.StoredCertificate storedCert = null;
+		if (requireCertificate || (certificateFile != null && !certificateFile.isEmpty())) {
+			storedCert = PartnerValidationSupport.storeCertificateFile(
+				certificateFile, certificateStorageDir, maxCertificateBytes
+			);
+		}
 
 		if (partnerRepo.existsByUserId(partnerUser.getId())) {
 			throw new ConflictException("A partner organization is already registered for this account.");
@@ -57,16 +93,25 @@ public class PartnerProfileServiceImpl implements PartnerProfileService {
 			PartnerValidationSupport.validateAndNormalizeContactNumber(request.getContactNumber())
 		);
 		organization.setServiceArea(request.getServiceArea().trim());
+		organization.setCertificateNumber(certificateNumber);
+		if (storedCert != null) {
+			organization.setCertificateFileName(storedCert.originalFilename());
+			organization.setCertificateContentType(storedCert.contentType());
+			organization.setCertificateStoragePath(storedCert.storagePath());
+		}
 		organization.setVerificationStatus(VerificationStatus.PENDING);
 
 		try {
 			PartnerOrganization saved = partnerRepo.saveAndFlush(organization);
+			String certDetail = storedCert != null
+				? " Certificate '" + storedCert.originalFilename() + "' (#" + certificateNumber + ") submitted."
+				: "";
 			auditService.recordEvent(
 				partnerUser,
 				PartnerValidationSupport.ENTITY_TYPE_PARTNER,
 				saved.getId(),
 				"PARTNER_REGISTERED",
-				"Partner organization '" + saved.getName() + "' registered with status PENDING."
+				"Partner organization '" + saved.getName() + "' registered with status PENDING." + certDetail
 			);
 			notificationService.notifyUsers(
 				recipientService.getAllAdmins(),
@@ -112,17 +157,23 @@ public class PartnerProfileServiceImpl implements PartnerProfileService {
 		String normalizedContactNumber =
 			PartnerValidationSupport.validateAndNormalizeContactNumber(request.getContactNumber());
 		String normalizedServiceArea = request.getServiceArea().trim();
+		String normalizedCertNumber = PartnerValidationSupport.normalizeCertificateNumber(
+			request.getCertificateNumber(), false
+		);
 
 		if (organization.getVerificationStatus() == VerificationStatus.VERIFIED) {
+			boolean certChanged = normalizedCertNumber != null
+				&& !normalizedCertNumber.equals(organization.getCertificateNumber());
 			boolean identityChanged =
 				!organization.getName().equals(normalizedName)
 				|| !organization.getType().equals(normalizedType)
-				|| !organization.getServiceArea().equals(normalizedServiceArea);
+				|| !organization.getServiceArea().equals(normalizedServiceArea)
+				|| certChanged;
 
 			if (identityChanged) {
 				throw new ConflictException(
 					"Verified organizations can only update contact person and contact number. "
-					+ "Organization name, type, and service area cannot be modified after verification."
+					+ "Organization name, type, service area, and NGO certificate cannot be modified after verification."
 				);
 			}
 
@@ -134,6 +185,9 @@ public class PartnerProfileServiceImpl implements PartnerProfileService {
 			organization.setContactPerson(normalizedContactPerson);
 			organization.setContactNumber(normalizedContactNumber);
 			organization.setServiceArea(normalizedServiceArea);
+			if (normalizedCertNumber != null) {
+				organization.setCertificateNumber(normalizedCertNumber);
+			}
 		}
 
 		PartnerOrganization saved = partnerRepo.saveAndFlush(organization);
@@ -145,6 +199,60 @@ public class PartnerProfileServiceImpl implements PartnerProfileService {
 			"Partner organization profile updated while in status " + saved.getVerificationStatus().name() + "."
 		);
 		return PartnerValidationSupport.toPartnerResponse(saved);
+	}
+
+	@Override
+	@Transactional
+	public PartnerResponse uploadMyCertificate(
+			String userEmail,
+			String certificateNumber,
+			MultipartFile certificateFile) {
+		User partnerUser = loadPartnerUser(userEmail);
+		PartnerOrganization organization = partnerRepo.findByUserId(partnerUser.getId())
+			.orElseThrow(() -> new ResourceNotFoundException(
+				"Partner organization profile has not been registered yet."
+			));
+
+		if (organization.getVerificationStatus() == VerificationStatus.VERIFIED) {
+			throw new ConflictException(
+				"Verified organizations cannot replace their verified NGO certificate."
+			);
+		}
+
+		String normalizedCertNumber = PartnerValidationSupport.normalizeCertificateNumber(certificateNumber, false);
+		if (normalizedCertNumber != null) {
+			organization.setCertificateNumber(normalizedCertNumber);
+		} else if (organization.getCertificateNumber() == null || organization.getCertificateNumber().isBlank()) {
+			throw new BadRequestException("NGO certificate number is required.");
+		}
+
+		PartnerValidationSupport.StoredCertificate stored = PartnerValidationSupport.storeCertificateFile(
+			certificateFile, certificateStorageDir, maxCertificateBytes
+		);
+		organization.setCertificateFileName(stored.originalFilename());
+		organization.setCertificateContentType(stored.contentType());
+		organization.setCertificateStoragePath(stored.storagePath());
+
+		PartnerOrganization saved = partnerRepo.saveAndFlush(organization);
+		auditService.recordEvent(
+			partnerUser,
+			PartnerValidationSupport.ENTITY_TYPE_PARTNER,
+			saved.getId(),
+			"PARTNER_CERTIFICATE_UPLOADED",
+			"Uploaded NGO certificate '" + stored.originalFilename() + "' (#" + saved.getCertificateNumber() + ")."
+		);
+		return PartnerValidationSupport.toPartnerResponse(saved);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public PartnerCertificateResource getMyCertificate(String userEmail) {
+		User partnerUser = loadPartnerUser(userEmail);
+		PartnerOrganization organization = partnerRepo.findByUserId(partnerUser.getId())
+			.orElseThrow(() -> new ResourceNotFoundException(
+				"Partner organization profile has not been registered yet."
+			));
+		return PartnerValidationSupport.loadCertificateResource(organization, certificateStorageDir);
 	}
 
 	@Override

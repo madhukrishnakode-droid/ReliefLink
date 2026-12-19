@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
+  fetchMyCertificateBlob,
   getMyOrganization,
   resubmitOrganization,
-  updateMyOrganization
+  updateMyOrganization,
+  uploadMyCertificate
 } from '../../api/partnerApi';
 import OrganizationForm from '../../components/OrganizationForm';
 import StatusBadge from '../../components/StatusBadge';
@@ -52,7 +54,7 @@ export default function PartnerOrganizationProfile() {
     loadOrganization();
   }, [loadOrganization]);
 
-  const handleUpdate = async (payload) => {
+  const handleUpdate = async (payload, certificateFile = null) => {
     if (submitting) {
       return;
     }
@@ -63,7 +65,10 @@ export default function PartnerOrganizationProfile() {
     setServerFieldErrors({});
 
     try {
-      const updated = await updateMyOrganization(payload);
+      let updated = await updateMyOrganization(payload);
+      if (certificateFile) {
+        updated = await uploadMyCertificate(certificateFile, payload.certificateNumber);
+      }
       setOrganization(updated);
       setEditing(false);
       setSuccessMessage('Organization profile updated successfully.');
@@ -75,6 +80,16 @@ export default function PartnerOrganizationProfile() {
       setApiError(data?.message || 'Unable to update organization profile.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleViewCertificate = async () => {
+    setApiError('');
+    try {
+      const { url } = await fetchMyCertificateBlob();
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (error) {
+      setApiError(error?.response?.data?.message || 'Unable to open uploaded NGO certificate.');
     }
   };
 
@@ -191,9 +206,10 @@ export default function PartnerOrganizationProfile() {
 
             {isPending && (
               <div className="alert alert-warning" role="note">
-                <strong>Awaiting Coordinator Review:</strong> Your organization application is
-                currently pending verification. You can update your organization details while
-                waiting for review.
+                <strong>Awaiting Administrator Review:</strong> Your organization application is
+                currently pending verification. You can sign in and update your details or
+                certificate while waiting, but publishing resource offers unlocks only after
+                Administrator approval.
               </div>
             )}
 
@@ -224,6 +240,8 @@ export default function PartnerOrganizationProfile() {
                 submitLabel="Save Changes"
                 submitting={submitting}
                 lockIdentityFields={isVerified}
+                requireCertificate={!isVerified && Boolean(organization?.certificateNumber)}
+                showCertificateUpload={!isVerified}
                 serverFieldErrors={serverFieldErrors}
                 onSubmit={handleUpdate}
                 onCancel={() => {
@@ -258,6 +276,25 @@ export default function PartnerOrganizationProfile() {
                   <div className="col-md-6">
                     <div className="text-muted small">Verification Decision Date</div>
                     <div>{formatDateTime(organization.verifiedAt)}</div>
+                  </div>
+                  <div className="col-md-6">
+                    <div className="text-muted small">NGO Certificate Number</div>
+                    <div className="fw-medium">{organization.certificateNumber || 'Not provided'}</div>
+                  </div>
+                  <div className="col-md-6">
+                    <div className="text-muted small">Issued NGO Certificate</div>
+                    <div className="d-flex flex-wrap align-items-center gap-2">
+                      <span>{organization.certificateFileName || 'No certificate file uploaded'}</span>
+                      {organization.hasCertificate && (
+                        <button
+                          type="button"
+                          className="btn btn-outline-primary btn-sm py-0 px-2"
+                          onClick={handleViewCertificate}
+                        >
+                          View Certificate
+                        </button>
+                      )}
+                    </div>
                   </div>
                   {organization.verificationRemarks && !isRejected && (
                     <div className="col-12">
