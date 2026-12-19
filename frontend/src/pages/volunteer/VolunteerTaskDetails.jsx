@@ -9,9 +9,16 @@ import {
   submitDeliveryProof
 } from '../../api/deliveryApi';
 import { acceptTask, declineTask, getMyTaskById } from '../../api/volunteerApi';
+import { getTrackingRouteHistory } from '../../api/trackingApi';
 import ConfirmModal from '../../components/ConfirmModal';
 import DispatchStatusBadge from '../../components/DispatchStatusBadge';
 import VerificationStatusBadge from '../../components/VerificationStatusBadge';
+import DeliveryTrackingMap from '../../components/tracking/DeliveryTrackingMap';
+import LocationPermissionNotice, {
+  VOLUNTEER_CONSENT_TEXT
+} from '../../components/tracking/LocationPermissionNotice';
+import TrackingStatusBadge from '../../components/tracking/TrackingStatusBadge';
+import { useGeolocationTracking } from '../../hooks/useGeolocationTracking';
 import { DISCREPANCY_TYPES, FRACTIONAL_UNITS } from '../../utils/constants';
 
 function formatDateTime(value) {
@@ -51,6 +58,21 @@ export default function VolunteerTaskDetails() {
   const [proofUrl, setProofUrl] = useState('');
   const [proofFile, setProofFile] = useState(null);
   const [reviewReason, setReviewReason] = useState('');
+  const [routePoints, setRoutePoints] = useState([]);
+
+  const {
+    activeSession: liveTrackingSession,
+    permissionState,
+    geolocationError,
+    poorAccuracyWarning,
+    online,
+    pendingQueueCount,
+    activateTrackingForTask,
+    stopTrackingForTask,
+    pauseTaskTracking,
+    resumeTaskTracking,
+    retryLocationPermission
+  } = useGeolocationTracking(id);
 
   const loadTask = useCallback(async () => {
     setLoading(true);
@@ -58,6 +80,11 @@ export default function VolunteerTaskDetails() {
     try {
       const data = await getMyTaskById(id);
       setTask(data);
+      if (data?.status && data.status !== 'ASSIGNED' && data.status !== 'DECLINED') {
+        getTrackingRouteHistory(id)
+          .then((pts) => setRoutePoints(Array.isArray(pts) ? pts : []))
+          .catch(() => {});
+      }
     } catch (error) {
       setTask(null);
       setApiError(error?.response?.data?.message || 'Unable to load dispatch task details.');
@@ -179,9 +206,13 @@ export default function VolunteerTaskDetails() {
       if (modalMode === 'ACCEPT') {
         const updated = await acceptTask(task.id);
         setTask(updated);
-        setActionMessage(`Task #${updated.id} accepted successfully. Ready for pickup workflow in Module 8.`);
+        await activateTrackingForTask(updated.id);
+        setActionMessage(
+          `Task #${updated.id} accepted successfully. Ready for pickup workflow in Module 8 (live GPS tracking initialized).`
+        );
       } else if (modalMode === 'DECLINE') {
         const updated = await declineTask(task.id, declineReason.trim());
+        stopTrackingForTask(updated.id);
         setTask(updated);
         setActionMessage(`Task #${updated.id} declined. Coordinator notified for reassignment.`);
       } else if (modalMode === 'PICKUP') {
@@ -193,8 +224,9 @@ export default function VolunteerTaskDetails() {
           deliveredQty: Number(deliveredQty),
           remarks: deliveryRemarks.trim() || null
         });
+        stopTrackingForTask(updated.id);
         setTask(updated);
-        setActionMessage(`Delivery of ${updated.reportedDeliveredQty} ${updated.unit} recorded. Verification is required before fulfilment.`);
+        setActionMessage(`Delivery of ${updated.reportedDeliveredQty} ${updated.unit} recorded. Tracking stopped automatically; verification is required before fulfilment.`);
       } else if (modalMode === 'DISCREPANCY') {
         await reportDeliveryDiscrepancy(task.id, {
           issueType,
@@ -325,6 +357,9 @@ export default function VolunteerTaskDetails() {
                 Record Delivery
               </button>
             )}
+            <Link className="btn btn-outline-primary btn-sm" to={`/tracking/${task.id}`}>
+              Track Delivery
+            </Link>
             {canReportDiscrepancy && (
               <button type="button" className="btn btn-outline-warning btn-sm" onClick={() => openModal('DISCREPANCY')}>
                 Report Delivery Issue
@@ -442,6 +477,57 @@ export default function VolunteerTaskDetails() {
             </div>
           </div>
         </div>
+
+        {(canPickup || canDeliver) && (
+          <div className="card shadow-sm mb-4" data-testid="volunteer-live-tracking-panel">
+            <div className="card-body p-4">
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                  <h2 className="h6 mb-1">Live Delivery GPS Tracking</h2>
+                  <div className="small text-muted">
+                    {liveTrackingSession?.lastUpdatedAt
+                      ? `Last update: ${formatDateTime(liveTrackingSession.lastUpdatedAt)}`
+                      : 'Awaiting first valid GPS fix'}
+                  </div>
+                </div>
+                <TrackingStatusBadge
+                  status={liveTrackingSession?.trackingStatus || 'WAITING_FOR_LOCATION'}
+                  freshness={liveTrackingSession?.signalFreshness}
+                />
+              </div>
+
+              <LocationPermissionNotice
+                permissionState={permissionState}
+                geolocationError={geolocationError}
+                poorAccuracyWarning={poorAccuracyWarning}
+                online={online}
+                pendingQueueCount={pendingQueueCount}
+                isActive
+                isPaused={liveTrackingSession?.trackingStatus === 'PAUSED'}
+                onRetry={retryLocationPermission}
+                onPause={() => pauseTaskTracking(task.id, 'Volunteer paused sharing from task view')}
+                onResume={() => resumeTaskTracking(task.id)}
+              />
+
+              <div className="mt-3">
+                <DeliveryTrackingMap
+                  trackingDetails={{
+                    ...(liveTrackingSession || {}),
+                    pickupArea: task.pickupArea,
+                    pickupLatitude: task.pickupLatitude,
+                    pickupLongitude: task.pickupLongitude,
+                    deliveryArea: task.deliveryArea,
+                    deliveryLatitude: task.deliveryLatitude,
+                    deliveryLongitude: task.deliveryLongitude,
+                    volunteerName: task.volunteerName
+                  }}
+                  routePoints={routePoints}
+                  height={280}
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
         {canVerifyOrSubmitProof && (
           <div className="row g-4 mb-4">
@@ -566,6 +652,12 @@ export default function VolunteerTaskDetails() {
           {modalError && (
             <div className="alert alert-danger py-2 small" role="alert">
               {modalError}
+            </div>
+          )}
+
+          {modalMode === 'ACCEPT' && (
+            <div className="alert alert-info py-2 small mb-0" role="note">
+              {VOLUNTEER_CONSENT_TEXT}
             </div>
           )}
 

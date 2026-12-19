@@ -6,8 +6,8 @@
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-brightgreen)](#4-technology-stack--verified-versions)
 [![React](https://img.shields.io/badge/React-19.0.0%20%2B%20Vite%206-61dafb)](#4-technology-stack--verified-versions)
 [![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1)](#8-interactive-setup--run-checklist)
-[![Backend Tests](https://img.shields.io/badge/Backend%20Tests-60%20Passing-success)](#10-verified-test-results--current-status)
-[![Frontend Tests](https://img.shields.io/badge/Frontend%20Tests-57%20Passing-success)](#10-verified-test-results--current-status)
+[![Backend Tests](https://img.shields.io/badge/Backend%20Tests-63%20Passing-success)](#10-verified-test-results--current-status)
+[![Frontend Tests](https://img.shields.io/badge/Frontend%20Tests-59%20Passing-success)](#10-verified-test-results--current-status)
 
 ReliefLink is a full-stack, non-emergency **Disaster Resource Coordination Platform** connecting **Administrators**, **Field Coordinators**, **Partner Organizations (NGOs)**, and **Volunteers** to verify community resource needs, vet NGO certificates, publish resource offers, match and reserve quantities without over-allocation, coordinate field dispatches, verify deliveries via acknowledgement codes or evidence review, monitor live role-based dashboards and reports, and maintain immutable audit logs and notifications.
 
@@ -18,7 +18,7 @@ ReliefLink is a full-stack, non-emergency **Disaster Resource Coordination Platf
 
 ### Quick Navigation
 
-[What Happened (Timeline)](#-1-what-happened-up-to-now-development-timeline) · [Role Workflows](#-2-interactive-role-workflows-4-roles) · [Architecture & Lifecycle](#-3-system-architecture--operational-lifecycle) · [Tech Stack](#-4-technology-stack--verified-versions) · [Folder Structure](#-5-project-folder-structure) · [Business & Accounting Rules](#-6-core-workflows--quantity-accounting) · [API Explorer](#-7-interactive-rest-api-explorer-28-controllers) · [Run & Setup Checklist](#-8-interactive-setup--run-checklist) · [Security & SDG](#-9-security-privacy--sdg-alignment) · [Verified Status & Notes](#-10-verified-test-results--current-status)
+[What Happened (Timeline)](#-1-what-happened-up-to-now-development-timeline) · [Role Workflows](#-2-interactive-role-workflows-4-roles) · [Architecture & Lifecycle](#-3-system-architecture--operational-lifecycle) · [Tech Stack](#-4-technology-stack--verified-versions) · [Folder Structure](#-5-project-folder-structure) · [Business & Accounting Rules](#-6-core-workflows--quantity-accounting) · [API Explorer](#-7-interactive-rest-api-explorer-28-controllers) · [Run & Setup Checklist](#-8-interactive-setup--run-checklist) · [Real-Time GPS Tracking](#-9-real-time-gps-delivery-tracking) · [Security & SDG](#-10-security-privacy--sdg-alignment) · [Verified Status & Notes](#-11-verified-test-results--current-status)
 
 ---
 
@@ -419,7 +419,85 @@ npm run build
 
 ---
 
-## 🔒 9. Security, Privacy & SDG Alignment
+## 📍 9. Real-Time GPS Delivery Tracking
+
+ReliefLink provides permission-based, lifecycle-bound **Real-Time GPS Delivery Tracking** using the browser **HTML5 Geolocation API (`watchPosition`)**, **Spring WebSocket + STOMP** (`/ws/tracking`), **Leaflet + OpenStreetMap**, and **MySQL** persistence. GPS tracking provides operational visibility only and **never replaces** recipient acknowledgement codes or coordinator verification.
+
+### Tracking Architecture
+
+```mermaid
+flowchart LR
+    VolBrowser["Volunteer Device (navigator.geolocation.watchPosition via TrackingProvider)"] -->|"POST /api/volunteer/tasks/{id}/tracking/location (JWT + Throttled)"| RestCtrl["VolunteerTrackingController & LocationTrackingService"]
+    RestCtrl -->|"Validate Bounds + Rate Limit + Haversine + Idempotent clientEventId"| MySQL[("tracking_sessions & tracking_locations")]
+    RestCtrl -->|"After Transaction Commit"| WS["TrackingWebSocketService (/ws/tracking STOMP)"]
+    WS -->|"JWT ChannelInterceptor + Area/Ownership Check -> /user/queue/tracking/{taskId}"| Viewers["Authorized Admin / Coordinator / Partner / Volunteer Leaflet Map"]
+```
+
+<details>
+<summary><strong>▶ Tracking Lifecycle & Database Entities (tracking_sessions & tracking_locations)</strong></summary>
+
+- **Lifecycle Rules (Server-Enforced):**
+  - `ASSIGNED` / `DECLINED`: Tracking **NOT_STARTED**; no GPS collected or accepted.
+  - `ACCEPTED`: Atomically creates active `TrackingSession` (`WAITING_FOR_LOCATION`); requests browser location permission after volunteer consent notice (`"Your location will be shared with authorized ReliefLink users while this delivery is active. Tracking automatically stops after delivery or cancellation."`).
+  - `PICKED_UP`: Continues the **same** session and broadcasts updated delivery phase (`ACTIVE`).
+  - `DELIVERED` / `CONFIRMED`: Immediately stops tracking (`COMPLETED`), clears `active_dispatch_task_id`, calls `clearWatch`, rejects any subsequent coordinates (`409 Conflict`), and preserves authorized route history.
+  - `CANCELLED` / `REASSIGNED`: Closes the active session (`CANCELLED`), blocks further updates from the previous volunteer, and starts a new isolated session only when the newly assigned volunteer accepts.
+  - **Pause / Signal Loss:** Volunteer pause sets `PAUSED` (never secretly restarted); prolonged silence triggers `SIGNAL_LOST` via `TrackingMaintenanceScheduler` without cancelling the delivery.
+- **Database Tables:**
+  - `tracking_sessions`: references `dispatch_tasks` (`ON DELETE CASCADE`) and `users` (volunteer), uses nullable unique `active_dispatch_task_id` to guarantee at most one active session per task in MySQL while keeping multiple historical sessions on reassignment, and stores `total_distance_meters`, `last_latitude`, `last_longitude`, `last_accuracy`, `last_location_at`, `stop_reason`, and `@Version`.
+  - `tracking_locations`: stores `latitude`/`longitude` (`DECIMAL(10,7)`), `accuracy`, nullable `speed` and `heading`, `device_recorded_at`, `received_at`, `client_event_id` (unique per session), `sequence_number`, `segment_distance_meters`, and implausibility flags.
+
+</details>
+
+<details>
+<summary><strong>▶ Role-Based Tracking Permissions, REST APIs & WebSocket Destinations</strong></summary>
+
+| Role | Precise Live Map & Route History Scope | Privacy-Safe Overview Scope |
+|---|---|---|
+| **ADMIN** | All active & historical sessions | All deliveries |
+| **COORDINATOR** | Deliveries within authorized `assignedAreas` | Out-of-area deliveries show reference, category, area & general status only |
+| **PARTNER** | Deliveries carrying the organization's own allocated offers | Other organizations' deliveries show overview only |
+| **VOLUNTEER** | Own assigned active deliveries (plus GPS transmission while `ACCEPTED`/`PICKED_UP`) | Unassigned deliveries show overview only |
+
+**REST & WebSocket Endpoints:**
+- `GET /api/tracking/deliveries` · `GET /api/tracking/deliveries/{taskId}` · `GET /api/tracking/deliveries/{taskId}/location` (`403` if outside scope) · `GET /api/tracking/deliveries/{taskId}/history` (`403` if outside scope, bounded/sampled)
+- `GET /api/volunteer/tracking/sessions` · `POST /api/volunteer/tasks/{taskId}/tracking/location` · `pause` · `resume` · `permission-unavailable` · `heartbeat`
+- **STOMP WebSocket:** `/ws/tracking` (authenticated via STOMP `CONNECT` `Authorization: Bearer <token>`, **never** query parameters; `SUBSCRIBE` checked on `/user/queue/tracking/{taskId}` & `/user/queue/tracking-status/{taskId}` via `TrackingChannelInterceptor`).
+
+</details>
+
+<details>
+<summary><strong>▶ Tracking Configuration, Mobile HTTPS Setup, Privacy Retention & Browser Limitations</strong></summary>
+
+**Tracking Properties ([application.properties](src/main/resources/application.properties) / [.env.example](.env.example)):**
+```properties
+relieflink.tracking.enabled=true
+relieflink.tracking.update-interval-seconds=5
+relieflink.tracking.stationary-heartbeat-seconds=15
+relieflink.tracking.minimum-movement-meters=10
+relieflink.tracking.delayed-threshold-seconds=15
+relieflink.tracking.signal-lost-threshold-seconds=60
+relieflink.tracking.history-retention-days=30
+```
+
+**Mobile HTTPS Development Setup:**
+- Modern mobile browsers block `navigator.geolocation` on plain `http://<LAN-IP>` origins (only `localhost` and `https://` are treated as secure contexts).
+- To test on a physical phone over LAN:
+  1. Serve the Vite frontend over HTTPS (for example via a local reverse proxy like Caddy/nginx/mkcert terminating TLS on `https://<LAN-IP>:5173` and proxying `/api` and `/ws/tracking` to `localhost:8080`, or Spring Boot TLS with `WSS`).
+  2. Set `CORS_ALLOWED_ORIGINS=http://localhost:5173,https://<LAN-IP>:5173` on the backend.
+  3. Set `VITE_API_BASE_URL=https://<LAN-IP>:5173` (and optional `VITE_WS_BASE_URL=wss://<LAN-IP>:5173`) in `frontend/.env` so there are no mixed-content errors.
+
+**Privacy, Retention & Honest Browser Limitations:**
+- GPS data is collected **only** while a volunteer has an eligible active (`ACCEPTED` / `PICKED_UP`), non-paused delivery. Precise route points (`tracking_locations`) for completed/cancelled sessions older than **`30` days** (`history-retention-days`) are purged by `TrackingMaintenanceScheduler`, while non-sensitive audit/session summaries remain.
+- **Browser Geolocation Limitations:** Because ReliefLink is a React web application (no native mobile background service), OS battery managers, screen locking, tab closure, or backgrounding may pause `watchPosition`. Volunteers are instructed: *"Keep ReliefLink open and location services enabled during your delivery."* Pending network updates stay in bounded in-memory queues (max `25` items, never persisted to browser storage).
+
+</details>
+
+[↑ Back to top](#relieflink)
+
+---
+
+## 🔒 10. Security, Privacy & SDG Alignment
 
 - **Security:** Stateless HMAC-SHA256 JWT authentication, BCrypt password and ack-code hashing, role & area guards (`SecurityConfig`, `@PreAuthorize`, `CoordinatorAreaSupport`), ownership isolation, `Cache-Control: no-store` + `X-Content-Type-Options: nosniff` on certificate/evidence/export downloads, MIME + extension + magic-byte + UUID + path-traversal validation on file uploads, and OWASP CSV formula-injection neutralization (`CsvSupport`).
 - **Privacy:** Exact residential addresses, national ID numbers, `passwordHash`, `certificateStoragePath`, `acknowledgementCodeHash`, and plaintext codes are excluded from normal APIs, notifications, exports, and audit logs.
@@ -429,14 +507,13 @@ npm run build
 
 ---
 
-## ✅ 10. Verified Test Results & Current Status
+## ✅ 11. Verified Test Results & Current Status
 
-- **Backend (`.\mvnw.cmd clean package` at commit `85fc47a`):** **60 passed, 0 failed, 0 errors, 0 skipped** across **14** Java test suites (including `PartnerOrganizationIntegrationTest` NGO certificate upload, `403` offer-gating, and Admin certificate download + approval), building `target/relieflink-0.0.1-SNAPSHOT.jar`.
-- **Frontend (`npx vitest run --pool=vmThreads --maxWorkers=1` + `npm run build` at commit `85fc47a`):** **12 test files passed, 57 tests passed** (Vitest/JSDOM with mocked APIs) and `vite v6.4.6` built `dist/` (`624` modules). *(Note: no standalone ESLint `lint` script is configured in `frontend/package.json`.)*
-- **Live Stack Verification (`relieflink` MySQL + `:8080` + `:5173`):** Verified live `GET /api/health` (`UP`), `GET http://localhost:5173/` (`HTTP 200`), and `GET /api/admin/partners` (`HTTP 200` with `hasCertificate` metadata across preserved partner rows).
-- **Current UX Notes & Known Limitations:**
-  - Landing route `/` currently renders `HomePage` (Module 1 backend health card), with `/login` and `/register` in the top navigation bar; Partner NGO certificate upload currently happens after user login at `/partner/organization/register` (not on `/register`).
-  - Notifications use persistent MySQL storage with 30-second frontend polling (no WebSockets, email, SMS, or push delivery).
+- **Backend (`.\mvnw.cmd clean package` against MySQL `relieflink_test`):** **63 passed, 0 failed, 0 errors, 0 skipped** across **15** Java test suites (including `RealTimeTrackingIntegrationTest` covering acceptance auto-start, Haversine distance, idempotency, out-of-order handling, pickup continuation, delivery stop, reassignment isolation, REST & WebSocket `TrackingChannelInterceptor` authorization, and `PartnerOrganizationIntegrationTest` NGO certificate verification), building `target/relieflink-0.0.1-SNAPSHOT.jar`.
+- **Frontend (`npx vitest run --pool=vmThreads --maxWorkers=1` + `npm run build`):** **13 test files passed, 59 tests passed** (Vitest/JSDOM with mocked APIs & geolocation, including `TrackingModule.test.jsx`), and `vite v6.4.6` built `dist/` (`702` modules). *(Note: no standalone ESLint `lint` script is configured in `frontend/package.json`.)*
+- **Known Limitations & Environment Notes:**
+  - Automated live Chrome DevTools geolocation testing was not executed in an interactive browser window; backend REST/WebSocket/MySQL tracking and frontend React/Vitest geolocation tests are verified via automated suites, while physical mobile device GPS testing requires an HTTPS LAN origin (`VITE_API_BASE_URL` / `VITE_WS_BASE_URL`).
+  - Notifications use persistent MySQL storage with 30-second frontend polling (delivery tracking updates stream live over `/ws/tracking` STOMP WebSockets).
   - Full architecture & demo walkthrough details are maintained in [docs/ARCHITECTURE_API_AND_DEMO.md](docs/ARCHITECTURE_API_AND_DEMO.md).
 
 [↑ Back to top](#relieflink)

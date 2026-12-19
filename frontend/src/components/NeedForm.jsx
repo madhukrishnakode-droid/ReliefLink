@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import CoordinatePicker from './tracking/CoordinatePicker';
 import {
   FRACTIONAL_UNITS,
   HOUSEHOLD_SIZE_BANDS,
@@ -58,6 +59,22 @@ export function validateNeedForm(values) {
     }
   }
 
+  const hasLat = values.deliveryLatitude !== '' && values.deliveryLatitude !== null && values.deliveryLatitude !== undefined;
+  const hasLng = values.deliveryLongitude !== '' && values.deliveryLongitude !== null && values.deliveryLongitude !== undefined;
+  if (hasLat !== hasLng) {
+    errors.deliveryLatitude = 'Provide both delivery latitude and longitude or leave both blank.';
+    errors.deliveryLongitude = 'Provide both delivery latitude and longitude or leave both blank.';
+  } else if (hasLat && hasLng) {
+    const lat = Number(values.deliveryLatitude);
+    const lng = Number(values.deliveryLongitude);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+      errors.deliveryLatitude = 'Delivery latitude must be between -90 and 90.';
+    }
+    if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+      errors.deliveryLongitude = 'Delivery longitude must be between -180 and 180.';
+    }
+  }
+
   return errors;
 }
 
@@ -81,6 +98,8 @@ export default function NeedForm({
     unit: initialValues?.unit || MEASUREMENT_UNITS[0],
     urgency: initialValues?.urgency || 'MEDIUM',
     area: initialValues?.area || '',
+    deliveryLatitude: initialValues?.deliveryLatitude ?? '',
+    deliveryLongitude: initialValues?.deliveryLongitude ?? '',
     householdSizeBand: initialValues?.householdSizeBand || 'NOT_SPECIFIED',
     description: initialValues?.description || '',
     validUntil: toDateTimeLocalValue(initialValues?.validUntil)
@@ -95,6 +114,8 @@ export default function NeedForm({
         unit: initialValues.unit || MEASUREMENT_UNITS[0],
         urgency: initialValues.urgency || 'MEDIUM',
         area: initialValues.area || '',
+        deliveryLatitude: initialValues.deliveryLatitude ?? '',
+        deliveryLongitude: initialValues.deliveryLongitude ?? '',
         householdSizeBand: initialValues.householdSizeBand || 'NOT_SPECIFIED',
         description: initialValues.description || '',
         validUntil: toDateTimeLocalValue(initialValues.validUntil)
@@ -128,7 +149,7 @@ export default function NeedForm({
     const formattedValidUntil =
       values.validUntil.length === 16 ? `${values.validUntil}:00` : values.validUntil;
 
-    onSubmit({
+    const payload = {
       category: values.category,
       quantity: Number(values.quantity),
       unit: values.unit,
@@ -137,7 +158,17 @@ export default function NeedForm({
       householdSizeBand: values.householdSizeBand || 'NOT_SPECIFIED',
       description: values.description.trim() || null,
       validUntil: formattedValidUntil
-    });
+    };
+    if (
+      values.deliveryLatitude !== '' &&
+      values.deliveryLongitude !== '' &&
+      values.deliveryLatitude !== null &&
+      values.deliveryLongitude !== null
+    ) {
+      payload.deliveryLatitude = Number(values.deliveryLatitude);
+      payload.deliveryLongitude = Number(values.deliveryLongitude);
+    }
+    onSubmit(payload);
   };
 
   const allowsDecimal = FRACTIONAL_UNITS.includes(values.unit);
@@ -289,6 +320,26 @@ export default function NeedForm({
           placeholder="e.g., East Coastal Sector / Community Center Zone B"
         />
         {fieldErrors.area && <div className="invalid-feedback">{fieldErrors.area}</div>}
+      </div>
+
+      <div className="mb-3">
+        <CoordinatePicker
+          label="Approximate Delivery / Distribution Point (Optional)"
+          helperText="Select a community center or authorized approximate delivery zone. Never enter private home coordinates."
+          latitude={values.deliveryLatitude}
+          longitude={values.deliveryLongitude}
+          variant="delivery"
+          disabled={submitting || isPartiallyFulfilled}
+          latError={fieldErrors.deliveryLatitude}
+          lngError={fieldErrors.deliveryLongitude}
+          onChange={(lat, lng) =>
+            setValues((prev) => ({
+              ...prev,
+              deliveryLatitude: lat,
+              deliveryLongitude: lng
+            }))
+          }
+        />
       </div>
 
       <div className="mb-3">

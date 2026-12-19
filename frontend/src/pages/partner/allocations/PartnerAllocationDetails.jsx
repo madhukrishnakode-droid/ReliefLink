@@ -111,9 +111,17 @@ export default function PartnerAllocationDetails() {
               <div className="border rounded p-3 bg-light mb-3 small">
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                   <div className="fw-semibold">Handover &amp; Dispatch Schedule (Task #{allocation.dispatchTaskId})</div>
-                  {allocation.dispatchVerificationStatus && (
-                    <VerificationStatusBadge status={allocation.dispatchVerificationStatus} />
-                  )}
+                  <div className="d-flex flex-wrap align-items-center gap-2">
+                    {allocation.dispatchVerificationStatus && (
+                      <VerificationStatusBadge status={allocation.dispatchVerificationStatus} />
+                    )}
+                    <Link
+                      className="btn btn-primary btn-sm"
+                      to={`/tracking/${allocation.dispatchTaskId}`}
+                    >
+                      Track Delivery
+                    </Link>
+                  </div>
                 </div>
                 <div className="row g-2">
                   <div className="col-md-6">

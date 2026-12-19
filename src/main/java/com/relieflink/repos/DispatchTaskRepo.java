@@ -48,6 +48,16 @@ public interface DispatchTaskRepo extends JpaRepository<DispatchTask, Long>, Jpa
 		+ "JOIN FETCH a.offer o "
 		+ "JOIN FETCH o.partner p "
 		+ "LEFT JOIN FETCH d.volunteer v "
+		+ "LEFT JOIN FETCH d.deliveryProof dp "
+		+ "ORDER BY d.id DESC")
+	List<DispatchTask> findAllWithTrackingDetails();
+
+	@Query("SELECT d FROM DispatchTask d "
+		+ "JOIN FETCH d.allocation a "
+		+ "JOIN FETCH a.need n "
+		+ "JOIN FETCH a.offer o "
+		+ "JOIN FETCH o.partner p "
+		+ "LEFT JOIN FETCH d.volunteer v "
 		+ "LEFT JOIN FETCH d.assignedBy ab "
 		+ "LEFT JOIN FETCH d.cancelledBy cb "
 		+ "LEFT JOIN FETCH d.deliveryProof dp "

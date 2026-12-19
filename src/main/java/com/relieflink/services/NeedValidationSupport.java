@@ -117,10 +117,27 @@ final class NeedValidationSupport {
 		}
 		validateHouseholdSizeBand(request.getHouseholdSizeBand());
 		validateFutureDeadline(request.getValidUntil());
+		validateCoordinatePair(request.getDeliveryLatitude(), request.getDeliveryLongitude(), "Delivery");
+	}
+
+	static void validateCoordinatePair(BigDecimal lat, BigDecimal lng, String label) {
+		if ((lat == null) != (lng == null)) {
+			throw new BadRequestException(label + " latitude and longitude must both be provided together.");
+		}
+		if (lat != null) {
+			double latVal = lat.doubleValue();
+			double lngVal = lng.doubleValue();
+			if (!Double.isFinite(latVal) || latVal < -90.0 || latVal > 90.0) {
+				throw new BadRequestException(label + " latitude must be between -90 and 90.");
+			}
+			if (!Double.isFinite(lngVal) || lngVal < -180.0 || lngVal > 180.0) {
+				throw new BadRequestException(label + " longitude must be between -180 and 180.");
+			}
+		}
 	}
 
 	static NeedDTO toNeedDTO(AidNeed need) {
-		return new NeedDTO(
+		NeedDTO dto = new NeedDTO(
 			need.getId(),
 			need.getCategory(),
 			need.getQuantity(),
@@ -134,6 +151,9 @@ final class NeedValidationSupport {
 			need.getCreatedAt(),
 			need.getUpdatedAt()
 		);
+		dto.setDeliveryLatitude(need.getDeliveryLatitude());
+		dto.setDeliveryLongitude(need.getDeliveryLongitude());
+		return dto;
 	}
 
 	static NeedDetailsDTO toNeedDetailsDTO(
@@ -170,7 +190,7 @@ final class NeedValidationSupport {
 		User creator = need.getCreatedBy();
 		User verifier = need.getVerifiedBy();
 
-		return new NeedDetailsDTO(
+		NeedDetailsDTO dto = new NeedDetailsDTO(
 			need.getId(),
 			need.getCategory(),
 			need.getQuantity(),
@@ -198,5 +218,8 @@ final class NeedValidationSupport {
 			need.getUpdatedAt(),
 			history
 		);
+		dto.setDeliveryLatitude(need.getDeliveryLatitude());
+		dto.setDeliveryLongitude(need.getDeliveryLongitude());
+		return dto;
 	}
 }

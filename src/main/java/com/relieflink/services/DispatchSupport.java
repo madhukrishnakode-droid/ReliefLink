@@ -181,7 +181,11 @@ final class DispatchSupport {
 		dto.setPartnerId(partner != null ? partner.getId() : null);
 		dto.setPartnerName(partner != null ? partner.getName() : null);
 		dto.setPickupArea(offer.getArea());
+		dto.setPickupLatitude(offer.getPickupLatitude());
+		dto.setPickupLongitude(offer.getPickupLongitude());
 		dto.setDeliveryArea(need.getArea());
+		dto.setDeliveryLatitude(need.getDeliveryLatitude());
+		dto.setDeliveryLongitude(need.getDeliveryLongitude());
 		dto.setNeedUrgency(need.getUrgency());
 		dto.setPlannedPickupAt(task.getPlannedPickupAt());
 		dto.setPlannedDeliveryAt(effectiveDeliveryDeadline(task));
@@ -227,6 +231,8 @@ final class DispatchSupport {
 		dto.setNeedCategory(need.getCategory());
 		dto.setNeedUrgency(need.getUrgency());
 		dto.setDeliveryArea(need.getArea());
+		dto.setDeliveryLatitude(need.getDeliveryLatitude());
+		dto.setDeliveryLongitude(need.getDeliveryLongitude());
 		dto.setNeedHouseholdSizeBand(need.getHouseholdSizeBand());
 		dto.setNeedValidUntil(need.getValidUntil());
 		dto.setNeedStatus(need.getStatus());
@@ -234,6 +240,8 @@ final class DispatchSupport {
 		dto.setResourceName(offer.getResourceName());
 		dto.setOfferCategory(offer.getCategory());
 		dto.setPickupArea(offer.getArea());
+		dto.setPickupLatitude(offer.getPickupLatitude());
+		dto.setPickupLongitude(offer.getPickupLongitude());
 		dto.setOfferAvailableFrom(offer.getAvailableFrom());
 		dto.setOfferAvailableUntil(offer.getAvailableUntil());
 		dto.setOfferStatus(offer.getStatus());

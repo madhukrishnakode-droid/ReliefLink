@@ -72,6 +72,9 @@ public class DeliveryServiceImpl implements DeliveryService {
 	@Autowired
 	private NotificationRecipientService recipientService;
 
+	@Autowired
+	private TrackingSessionService trackingSessionService;
+
 	@Override
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public DispatchDetailsDTO confirmPickup(Long taskId, String volunteerEmail, PickupRequest request) {
@@ -124,6 +127,7 @@ public class DeliveryServiceImpl implements DeliveryService {
 		task.setPickupRemarks(remarks);
 
 		DispatchTask saved = dispatchTaskRepo.saveAndFlush(task);
+		trackingSessionService.notifyPhaseUpdated(saved, now);
 
 		String remarkDesc = remarks != null ? " Remarks: " + remarks : "";
 		auditService.recordEvent(
@@ -236,6 +240,7 @@ public class DeliveryServiceImpl implements DeliveryService {
 		task.setReportedDeliveredQty(deliveredQty);
 		task.setDeliveryRemarks(remarks);
 		DispatchTask savedTask = dispatchTaskRepo.saveAndFlush(task);
+		trackingSessionService.completeSessionOnDelivery(savedTask, volunteer, now);
 
 		DeliveryProof proof = deliveryProofRepo.findByDispatchIdForUpdate(taskId).orElse(null);
 		if (proof == null) {

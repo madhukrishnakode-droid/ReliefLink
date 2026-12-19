@@ -33,7 +33,11 @@ public class DispatchResponse {
 	private Long partnerId;
 	private String partnerName;
 	private String pickupArea;
+	private BigDecimal pickupLatitude;
+	private BigDecimal pickupLongitude;
 	private String deliveryArea;
+	private BigDecimal deliveryLatitude;
+	private BigDecimal deliveryLongitude;
 	private UrgencyLevel needUrgency;
 	private LocalDateTime plannedPickupAt;
 	private LocalDateTime plannedDeliveryAt;

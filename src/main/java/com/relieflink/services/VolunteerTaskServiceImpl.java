@@ -70,6 +70,9 @@ public class VolunteerTaskServiceImpl implements VolunteerTaskService {
 	@Autowired
 	private NotificationRecipientService recipientService;
 
+	@Autowired
+	private TrackingSessionService trackingSessionService;
+
 	@Override
 	@Transactional(readOnly = true)
 	public PagedResponse<DispatchResponse> getMyTasks(
@@ -172,6 +175,8 @@ public class VolunteerTaskServiceImpl implements VolunteerTaskService {
 		task.setAcceptedAt(now);
 		DispatchTask saved = dispatchTaskRepo.saveAndFlush(task);
 
+		var trackingSession = trackingSessionService.startSessionOnAccept(saved, volunteer, now);
+
 		auditService.recordEvent(
 			volunteer,
 			DispatchSupport.ENTITY_TYPE_DISPATCH,
@@ -193,7 +198,10 @@ public class VolunteerTaskServiceImpl implements VolunteerTaskService {
 
 		DispatchTask refreshed = dispatchTaskRepo.findDetailsById(saved.getId()).orElse(saved);
 		List<AuditEventDTO> history = auditService.getEntityHistory(DispatchSupport.ENTITY_TYPE_DISPATCH, saved.getId());
-		return DispatchSupport.toDetailsDTO(refreshed, history, true, LocalDateTime.now());
+		DispatchDetailsDTO dto = DispatchSupport.toDetailsDTO(refreshed, history, true, LocalDateTime.now());
+		dto.setTrackingSessionId(trackingSession.getId());
+		dto.setTrackingStatus(trackingSession.getStatus());
+		return dto;
 	}
 
 	@Override

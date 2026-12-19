@@ -84,6 +84,12 @@ const ICONS = {
       <circle cx="12" cy="12" r="10" />
       <polyline points="12 6 12 12 16 14" />
     </svg>
+  ),
+  tracking: (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+      <circle cx="12" cy="10" r="3" />
+    </svg>
   )
 };
 
@@ -95,6 +101,7 @@ export function getNavItemsForRole(role, approvalStatus = null) {
         { label: 'Users', to: '/admin/users', icon: 'users', matchPrefixes: ['/admin/users'] },
         { label: 'Organizations', to: '/admin/organizations', icon: 'org', matchPrefixes: ['/admin/organizations'] },
         { label: 'Field Coordinators', to: '/admin/coordinators', icon: 'coordinators', matchPrefixes: ['/admin/coordinators'] },
+        { label: 'Delivery Tracking', to: '/tracking', icon: 'tracking', matchPrefixes: ['/tracking'] },
         { label: 'Reports', to: '/admin/reports', icon: 'reports', matchPrefixes: ['/admin/reports'] },
         { label: 'Audit History', to: '/admin/audit', icon: 'audit', matchPrefixes: ['/admin/audit'] }
       ];
@@ -125,6 +132,7 @@ export function getNavItemsForRole(role, approvalStatus = null) {
           icon: 'verification',
           matchPrefixes: ['/coordinator/deliveries']
         },
+        { label: 'Delivery Tracking', to: '/tracking', icon: 'tracking', matchPrefixes: ['/tracking'] },
         { label: 'Reports', to: '/coordinator/reports', icon: 'reports', matchPrefixes: ['/coordinator/reports'] }
       ];
     case ROLES.PARTNER:
@@ -138,12 +146,14 @@ export function getNavItemsForRole(role, approvalStatus = null) {
           icon: 'verification',
           matchPrefixes: ['/partner/contributions', '/partner/allocations']
         },
+        { label: 'Delivery Tracking', to: '/tracking', icon: 'tracking', matchPrefixes: ['/tracking'] },
         { label: 'My Reports', to: '/partner/reports', icon: 'reports', matchPrefixes: ['/partner/reports'] }
       ];
     case ROLES.VOLUNTEER:
       return [
         { label: 'Overview', to: '/volunteer/dashboard', icon: 'overview', matchPrefixes: ['/volunteer/dashboard'] },
         { label: 'My Tasks', to: '/volunteer/tasks', icon: 'distribution', matchPrefixes: ['/volunteer/tasks'] },
+        { label: 'Delivery Tracking', to: '/tracking', icon: 'tracking', matchPrefixes: ['/tracking'] },
         { label: 'Delivery History', to: '/volunteer/history', icon: 'history', matchPrefixes: ['/volunteer/history'] }
       ];
     default:

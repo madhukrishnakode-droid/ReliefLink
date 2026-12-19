@@ -23,10 +23,39 @@ public class NeedDTO {
 	private String unit;
 	private UrgencyLevel urgency;
 	private String area;
+	private BigDecimal deliveryLatitude;
+	private BigDecimal deliveryLongitude;
 	private String householdSizeBand;
 	private String description;
 	private LocalDateTime validUntil;
 	private NeedStatus status;
 	private LocalDateTime createdAt;
 	private LocalDateTime updatedAt;
+
+	public NeedDTO(
+			Long id,
+			String category,
+			BigDecimal quantity,
+			String unit,
+			UrgencyLevel urgency,
+			String area,
+			String householdSizeBand,
+			String description,
+			LocalDateTime validUntil,
+			NeedStatus status,
+			LocalDateTime createdAt,
+			LocalDateTime updatedAt) {
+		this.id = id;
+		this.category = category;
+		this.quantity = quantity;
+		this.unit = unit;
+		this.urgency = urgency;
+		this.area = area;
+		this.householdSizeBand = householdSizeBand;
+		this.description = description;
+		this.validUntil = validUntil;
+		this.status = status;
+		this.createdAt = createdAt;
+		this.updatedAt = updatedAt;
+	}
 }

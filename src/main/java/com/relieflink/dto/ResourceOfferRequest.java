@@ -3,6 +3,7 @@ package com.relieflink.dto;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -46,4 +47,31 @@ public class ResourceOfferRequest {
 
 	@NotNull(message = "Availability deadline is required.")
 	private LocalDateTime availableUntil;
+
+	@DecimalMin(value = "-90.0", message = "Pickup latitude must be between -90 and 90.")
+	@DecimalMax(value = "90.0", message = "Pickup latitude must be between -90 and 90.")
+	private BigDecimal pickupLatitude;
+
+	@DecimalMin(value = "-180.0", message = "Pickup longitude must be between -180 and 180.")
+	@DecimalMax(value = "180.0", message = "Pickup longitude must be between -180 and 180.")
+	private BigDecimal pickupLongitude;
+
+	public ResourceOfferRequest(
+			String resourceName,
+			String category,
+			BigDecimal quantity,
+			String unit,
+			String area,
+			String description,
+			LocalDateTime availableFrom,
+			LocalDateTime availableUntil) {
+		this.resourceName = resourceName;
+		this.category = category;
+		this.quantity = quantity;
+		this.unit = unit;
+		this.area = area;
+		this.description = description;
+		this.availableFrom = availableFrom;
+		this.availableUntil = availableUntil;
+	}
 }

@@ -101,6 +101,8 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 		offer.setQuantity(quantity);
 		offer.setUnit(unit.name());
 		offer.setArea(request.getArea().trim());
+		offer.setPickupLatitude(request.getPickupLatitude());
+		offer.setPickupLongitude(request.getPickupLongitude());
 		offer.setDescription(request.getDescription() != null ? request.getDescription().trim() : null);
 		offer.setAvailableFrom(request.getAvailableFrom());
 		offer.setAvailableUntil(request.getAvailableUntil());
@@ -266,6 +268,8 @@ public class ResourceOfferServiceImpl implements ResourceOfferService {
 		offer.setQuantity(reqQty);
 		offer.setUnit(reqUnit.name());
 		offer.setArea(reqArea);
+		offer.setPickupLatitude(request.getPickupLatitude());
+		offer.setPickupLongitude(request.getPickupLongitude());
 		offer.setDescription(reqDesc);
 		offer.setAvailableFrom(request.getAvailableFrom());
 		offer.setAvailableUntil(request.getAvailableUntil());

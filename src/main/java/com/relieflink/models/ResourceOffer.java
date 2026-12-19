@@ -25,6 +25,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -91,6 +92,16 @@ public class ResourceOffer {
 	@Size(max = 160)
 	@Column(nullable = false, length = 160)
 	private String area;
+
+	@DecimalMin("-90.0")
+	@DecimalMax("90.0")
+	@Column(name = "pickup_latitude", precision = 10, scale = 7)
+	private BigDecimal pickupLatitude;
+
+	@DecimalMin("-180.0")
+	@DecimalMax("180.0")
+	@Column(name = "pickup_longitude", precision = 10, scale = 7)
+	private BigDecimal pickupLongitude;
 
 	@Column(columnDefinition = "TEXT")
 	private String description;

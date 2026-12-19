@@ -117,6 +117,9 @@ export default function AdminDashboard() {
                 <Link className="btn btn-outline-dark btn-sm" to="/admin/audit">
                   Audit History
                 </Link>
+                <Link className="btn btn-outline-success btn-sm" to="/tracking">
+                  Delivery Tracking
+                </Link>
               </div>
               <button
                 type="button"

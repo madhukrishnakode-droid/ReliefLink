@@ -90,6 +90,8 @@ public class AidNeedServiceImpl implements AidNeedService {
 		need.setUnit(unit.name());
 		need.setUrgency(request.getUrgency());
 		need.setArea(request.getArea().trim());
+		need.setDeliveryLatitude(request.getDeliveryLatitude());
+		need.setDeliveryLongitude(request.getDeliveryLongitude());
 		need.setHouseholdSizeBand(householdBand);
 		need.setDescription(request.getDescription() != null ? request.getDescription().trim() : null);
 		need.setValidUntil(request.getValidUntil());
@@ -238,6 +240,8 @@ public class AidNeedServiceImpl implements AidNeedService {
 			need.setUnit(reqUnit.name());
 			need.setUrgency(request.getUrgency());
 			need.setArea(reqArea);
+			need.setDeliveryLatitude(request.getDeliveryLatitude());
+			need.setDeliveryLongitude(request.getDeliveryLongitude());
 			need.setHouseholdSizeBand(reqHouseholdBand);
 			need.setDescription(reqDescription);
 			need.setValidUntil(request.getValidUntil());
@@ -249,6 +253,8 @@ public class AidNeedServiceImpl implements AidNeedService {
 				);
 			}
 			need.setUrgency(request.getUrgency());
+			need.setDeliveryLatitude(request.getDeliveryLatitude());
+			need.setDeliveryLongitude(request.getDeliveryLongitude());
 			need.setHouseholdSizeBand(reqHouseholdBand);
 			need.setDescription(reqDescription);
 		} else if (currentStatus == NeedStatus.PARTIALLY_FULFILLED

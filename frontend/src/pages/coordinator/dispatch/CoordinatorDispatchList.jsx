@@ -287,9 +287,14 @@ export default function CoordinatorDispatchList() {
                         <DispatchStatusBadge status={task.status} overdue={task.overdue} />
                       </td>
                       <td>
-                        <Link className="btn btn-sm btn-outline-primary" to={`/coordinator/dispatch/${task.id}`}>
-                          View Details
-                        </Link>
+                        <div className="d-flex flex-wrap gap-1">
+                          <Link className="btn btn-sm btn-outline-primary" to={`/coordinator/dispatch/${task.id}`}>
+                            View Details
+                          </Link>
+                          <Link className="btn btn-sm btn-primary" to={`/tracking/${task.id}`}>
+                            Track Delivery
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   ))}

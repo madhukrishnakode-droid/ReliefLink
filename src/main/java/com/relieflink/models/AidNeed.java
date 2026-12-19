@@ -25,6 +25,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -91,6 +92,16 @@ public class AidNeed {
 	@Size(max = 160)
 	@Column(nullable = false, length = 160)
 	private String area;
+
+	@DecimalMin("-90.0")
+	@DecimalMax("90.0")
+	@Column(name = "delivery_latitude", precision = 10, scale = 7)
+	private BigDecimal deliveryLatitude;
+
+	@DecimalMin("-180.0")
+	@DecimalMax("180.0")
+	@Column(name = "delivery_longitude", precision = 10, scale = 7)
+	private BigDecimal deliveryLongitude;
 
 	@Size(max = 50)
 	@Column(name = "household_size_band", length = 50)

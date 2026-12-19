@@ -95,6 +95,9 @@ public class DispatchServiceImpl implements DispatchService {
 	@Autowired
 	private NotificationRecipientService recipientService;
 
+	@Autowired
+	private TrackingSessionService trackingSessionService;
+
 	@Override
 	@Transactional(readOnly = true)
 	public PagedResponse<EligibleAllocationDTO> getEligibleAllocationsForDispatch(
@@ -444,6 +447,7 @@ public class DispatchServiceImpl implements DispatchService {
 		task.setStatus(DispatchStatus.ASSIGNED);
 
 		DispatchTask saved = dispatchTaskRepo.saveAndFlush(task);
+		trackingSessionService.closeSessionForReassignment(saved, coordinator, previousVolunteer, reason, now);
 
 		auditService.recordEvent(
 			coordinator,
@@ -566,6 +570,14 @@ public class DispatchServiceImpl implements DispatchService {
 		}
 
 		DispatchTask saved = dispatchTaskRepo.saveAndFlush(task);
+		if (resetAcceptance) {
+			trackingSessionService.cancelSession(
+				saved,
+				coordinator,
+				"Rescheduled pending volunteer reconfirmation: " + reason,
+				now
+			);
+		}
 
 		String resetNote = resetAcceptance ? " Acceptance reset to ASSIGNED pending volunteer reconfirmation." : "";
 		auditService.recordEvent(
@@ -638,6 +650,7 @@ public class DispatchServiceImpl implements DispatchService {
 		task.setCancelledAt(now);
 		task.setCancellationReason(reason);
 		DispatchTask saved = dispatchTaskRepo.saveAndFlush(task);
+		trackingSessionService.cancelSession(saved, coordinator, reason, now);
 
 		if (allocation.getStatus() == AllocationStatus.DISPATCHED) {
 			allocation.setStatus(AllocationStatus.RESERVED);

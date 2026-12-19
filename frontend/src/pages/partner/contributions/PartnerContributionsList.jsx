@@ -167,6 +167,7 @@ export default function PartnerContributionsList() {
                     <th>Delivered</th>
                     <th>Verified At</th>
                     <th>Status</th>
+                    <th>Tracking</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -186,6 +187,15 @@ export default function PartnerContributionsList() {
                       <td>{formatDateTime(c.confirmedAt)}</td>
                       <td>
                         <span className="badge bg-success">VERIFIED</span>
+                      </td>
+                      <td>
+                        {c.dispatchId ? (
+                          <Link className="btn btn-sm btn-outline-primary" to={`/tracking/${c.dispatchId}`}>
+                            Track Delivery
+                          </Link>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                     </tr>
                   ))}

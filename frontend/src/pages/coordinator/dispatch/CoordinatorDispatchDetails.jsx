@@ -194,6 +194,9 @@ export default function CoordinatorDispatchDetails() {
             <Link className="btn btn-outline-primary btn-sm" to={`/coordinator/deliveries/${dispatch.id}`}>
               Delivery &amp; Verification
             </Link>
+            <Link className="btn btn-primary btn-sm" to={`/tracking/${dispatch.id}`}>
+              Track Delivery
+            </Link>
             {canModifyBeforePickup && (
               <>
                 <button

@@ -34,6 +34,7 @@ final class OfferValidationSupport {
 			throw new BadRequestException("Approximate area is required.");
 		}
 		validateAvailabilityWindow(request.getAvailableFrom(), request.getAvailableUntil());
+		NeedValidationSupport.validateCoordinatePair(request.getPickupLatitude(), request.getPickupLongitude(), "Pickup");
 	}
 
 	static void validateAvailabilityWindow(LocalDateTime availableFrom, LocalDateTime availableUntil) {
@@ -67,7 +68,7 @@ final class OfferValidationSupport {
 		BigDecimal remaining = computeRemaining(offer.getQuantity(), safeReserved, safeDelivered);
 		PartnerOrganization partner = offer.getPartner();
 
-		return new OfferDTO(
+		OfferDTO dto = new OfferDTO(
 			offer.getId(),
 			includePartnerInfo && partner != null ? partner.getId() : null,
 			includePartnerInfo && partner != null ? partner.getName() : null,
@@ -86,6 +87,9 @@ final class OfferValidationSupport {
 			offer.getCreatedAt(),
 			offer.getUpdatedAt()
 		);
+		dto.setPickupLatitude(offer.getPickupLatitude());
+		dto.setPickupLongitude(offer.getPickupLongitude());
+		return dto;
 	}
 
 	static ResourceOfferDetailsDTO toDetailsDTO(
@@ -99,7 +103,7 @@ final class OfferValidationSupport {
 		BigDecimal remaining = computeRemaining(offer.getQuantity(), safeReserved, safeDelivered);
 		PartnerOrganization partner = offer.getPartner();
 
-		return new ResourceOfferDetailsDTO(
+		ResourceOfferDetailsDTO dto = new ResourceOfferDetailsDTO(
 			offer.getId(),
 			partner != null ? partner.getId() : null,
 			partner != null ? partner.getName() : null,
@@ -124,5 +128,8 @@ final class OfferValidationSupport {
 			offer.getUpdatedAt(),
 			history
 		);
+		dto.setPickupLatitude(offer.getPickupLatitude());
+		dto.setPickupLongitude(offer.getPickupLongitude());
+		return dto;
 	}
 }

@@ -11,6 +11,7 @@ import com.relieflink.models.DeliveryVerificationStatus;
 import com.relieflink.models.DispatchStatus;
 import com.relieflink.models.NeedStatus;
 import com.relieflink.models.OfferStatus;
+import com.relieflink.models.TrackingStatus;
 import com.relieflink.models.UrgencyLevel;
 import com.relieflink.models.VerificationMethod;
 import com.relieflink.models.VerificationStatus;
@@ -29,6 +30,8 @@ public class DispatchDetailsDTO {
 
 	private Long id;
 	private DispatchStatus status;
+	private Long trackingSessionId;
+	private TrackingStatus trackingStatus;
 	private boolean overdue;
 	private String remarks;
 
@@ -41,6 +44,8 @@ public class DispatchDetailsDTO {
 	private String needCategory;
 	private UrgencyLevel needUrgency;
 	private String deliveryArea;
+	private BigDecimal deliveryLatitude;
+	private BigDecimal deliveryLongitude;
 	private String needHouseholdSizeBand;
 	private LocalDateTime needValidUntil;
 	private NeedStatus needStatus;
@@ -49,6 +54,8 @@ public class DispatchDetailsDTO {
 	private String resourceName;
 	private String offerCategory;
 	private String pickupArea;
+	private BigDecimal pickupLatitude;
+	private BigDecimal pickupLongitude;
 	private LocalDateTime offerAvailableFrom;
 	private LocalDateTime offerAvailableUntil;
 	private OfferStatus offerStatus;

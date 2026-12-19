@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import CoordinatePicker from './tracking/CoordinatePicker';
 import {
   FRACTIONAL_UNITS,
   MEASUREMENT_UNITS,
@@ -73,6 +74,22 @@ export function validateOfferForm(values, minCommittedQty = 0) {
     }
   }
 
+  const hasLat = values.pickupLatitude !== '' && values.pickupLatitude !== null && values.pickupLatitude !== undefined;
+  const hasLng = values.pickupLongitude !== '' && values.pickupLongitude !== null && values.pickupLongitude !== undefined;
+  if (hasLat !== hasLng) {
+    errors.pickupLatitude = 'Provide both pickup latitude and longitude or leave both blank.';
+    errors.pickupLongitude = 'Provide both pickup latitude and longitude or leave both blank.';
+  } else if (hasLat && hasLng) {
+    const lat = Number(values.pickupLatitude);
+    const lng = Number(values.pickupLongitude);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+      errors.pickupLatitude = 'Pickup latitude must be between -90 and 90.';
+    }
+    if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+      errors.pickupLongitude = 'Pickup longitude must be between -180 and 180.';
+    }
+  }
+
   return errors;
 }
 
@@ -94,6 +111,8 @@ export default function OfferForm({
     quantity: initialValues?.quantity ?? '',
     unit: initialValues?.unit || MEASUREMENT_UNITS[0],
     area: initialValues?.area || '',
+    pickupLatitude: initialValues?.pickupLatitude ?? '',
+    pickupLongitude: initialValues?.pickupLongitude ?? '',
     description: initialValues?.description || '',
     availableFrom: toDateTimeLocal(initialValues?.availableFrom),
     availableUntil: toDateTimeLocal(initialValues?.availableUntil)
@@ -108,6 +127,8 @@ export default function OfferForm({
         quantity: initialValues.quantity ?? '',
         unit: initialValues.unit || MEASUREMENT_UNITS[0],
         area: initialValues.area || '',
+        pickupLatitude: initialValues.pickupLatitude ?? '',
+        pickupLongitude: initialValues.pickupLongitude ?? '',
         description: initialValues.description || '',
         availableFrom: toDateTimeLocal(initialValues.availableFrom),
         availableUntil: toDateTimeLocal(initialValues.availableUntil)
@@ -140,7 +161,7 @@ export default function OfferForm({
 
     const formatIso = (dt) => (dt.length === 16 ? `${dt}:00` : dt);
 
-    onSubmit({
+    const payload = {
       resourceName: values.resourceName.trim(),
       category: values.category,
       quantity: Number(values.quantity),
@@ -149,7 +170,17 @@ export default function OfferForm({
       description: values.description.trim() || null,
       availableFrom: formatIso(values.availableFrom),
       availableUntil: formatIso(values.availableUntil)
-    });
+    };
+    if (
+      values.pickupLatitude !== '' &&
+      values.pickupLongitude !== '' &&
+      values.pickupLatitude !== null &&
+      values.pickupLongitude !== null
+    ) {
+      payload.pickupLatitude = Number(values.pickupLatitude);
+      payload.pickupLongitude = Number(values.pickupLongitude);
+    }
+    onSubmit(payload);
   };
 
   const allowsDecimal = FRACTIONAL_UNITS.includes(values.unit);
@@ -291,6 +322,26 @@ export default function OfferForm({
           placeholder="e.g., Central Warehouse Zone A"
         />
         {fieldErrors.area && <div className="invalid-feedback">{fieldErrors.area}</div>}
+      </div>
+
+      <div className="mb-3">
+        <CoordinatePicker
+          label="Resource Pickup Point Coordinates (Optional)"
+          helperText="Select a partner warehouse or public collection point on the map for volunteer pickup."
+          latitude={values.pickupLatitude}
+          longitude={values.pickupLongitude}
+          variant="pickup"
+          disabled={submitting || hasCommitments}
+          latError={fieldErrors.pickupLatitude}
+          lngError={fieldErrors.pickupLongitude}
+          onChange={(lat, lng) =>
+            setValues((prev) => ({
+              ...prev,
+              pickupLatitude: lat,
+              pickupLongitude: lng
+            }))
+          }
+        />
       </div>
 
       <div className="mb-3">

@@ -205,12 +205,22 @@ export default function PartnerAllocationsList() {
                       </td>
                       <td>{formatDateTime(alloc.createdAt)}</td>
                       <td>
-                        <Link
-                          className="btn btn-sm btn-outline-primary"
-                          to={`/partner/allocations/${alloc.id}`}
-                        >
-                          View Details
-                        </Link>
+                        <div className="d-flex flex-wrap gap-1">
+                          <Link
+                            className="btn btn-sm btn-outline-primary"
+                            to={`/partner/allocations/${alloc.id}`}
+                          >
+                            View Details
+                          </Link>
+                          {alloc.hasDispatchTask && alloc.dispatchId && (
+                            <Link
+                              className="btn btn-sm btn-primary"
+                              to={`/tracking/${alloc.dispatchId}`}
+                            >
+                              Track Delivery
+                            </Link>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
